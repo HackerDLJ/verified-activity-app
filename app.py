@@ -1,0 +1,125 @@
+"""Verified Activity: the GitHub App web service."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import os
+import re
+from functools import lru_cache
+
+from flask import Flask, Response, render_template, request
+from verified_activity.analysis import Report
+from verified_activity.github import GitHubError
+from verified_activity.render import badge_svg
+
+from github_app import GitHubApp, NotInstalled
+from squares import squares
+
+app = Flask(__name__, static_folder="public", static_url_path="")
+log = logging.getLogger("verified-activity")
+logging.basicConfig(level=logging.INFO)
+
+USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
+FRESH = "public, max-age=3600, s-maxage=21600, stale-while-revalidate=604800"
+BRIEF = "public, max-age=60, s-maxage=60"
+
+
+@lru_cache(maxsize=1)
+def service() -> GitHubApp:
+    return GitHubApp(os.environ["GITHUB_APP_ID"], os.environ["GITHUB_PRIVATE_KEY"], os.environ.get("EXCLUDE_REPOS", ""))
+
+
+@app.context_processor
+def links():
+    slug = os.environ.get("GITHUB_APP_SLUG")
+    return {"squares": squares, "install_url": f"https://github.com/apps/{slug}/installations/new" if slug else None,
+            "base": request.url_root.replace("http://", "https://", 1).rstrip("/")}
+
+
+@app.after_request
+def harden(response: Response) -> Response:
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    return response
+
+
+def lookup(user: str) -> tuple[str, Report | None, str]:
+    """Return (login, report, state). State is ok, not installed, not found or unavailable."""
+    if not USERNAME.fullmatch(user):
+        return user, None, "not found"
+    try:
+        login, report = service().check(user)
+        return login, report, "ok"
+    except NotInstalled:
+        return user, None, "not installed"
+    except (GitHubError, KeyError, ValueError, OSError) as err:
+        log.error("check failed: %s", type(err).__name__)
+        return user, None, "unavailable"
+
+
+@app.get("/")
+def home():
+    return render_template("home.html")
+
+
+@app.get("/badge/<user>.svg")
+def badge(user: str):
+    _, report, state = lookup(user)
+    # Image proxies hide non-200 responses, so problems are shown inside the badge.
+    response = Response(badge_svg(report or Report(None, state, 0)), mimetype="image/svg+xml")
+    response.headers["Cache-Control"] = FRESH if state == "ok" else BRIEF
+    response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    return response
+
+
+@app.get("/report/<user>")
+def report_page(user: str):
+    login, report, state = lookup(user)
+    status = {"ok": 200, "unavailable": 503}.get(state, 404)
+    response = app.make_response((render_template("report.html", user=login, report=report, state=state), status))
+    response.headers["Cache-Control"] = FRESH if state == "ok" else BRIEF
+    return response
+
+
+@app.get("/installed")
+def installed():
+    # GitHub adds an installation_id here. It can be faked, so it is ignored.
+    return render_template("installed.html")
+
+
+@app.get("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.get("/terms")
+def terms():
+    return render_template("terms.html")
+
+
+@app.get("/health")
+def health():
+    ready = all(os.environ.get(k) for k in ("GITHUB_APP_ID", "GITHUB_PRIVATE_KEY", "GITHUB_WEBHOOK_SECRET"))
+    return {"status": "ok" if ready else "not configured"}, 200 if ready else 503
+
+
+@app.post("/webhook")
+def webhook():
+    secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "")
+    expected = "sha256=" + hmac.new(secret.encode(), request.get_data(), hashlib.sha256).hexdigest()
+    if not secret or not hmac.compare_digest(expected, request.headers.get("X-Hub-Signature-256", "")):
+        return {"error": "bad signature"}, 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return {"error": "bad payload"}, 400
+    event, action = request.headers.get("X-GitHub-Event", ""), payload.get("action", "")
+    if event == "marketplace_purchase":
+        plan = (payload.get("marketplace_purchase") or {}).get("plan") or {}
+        # One free plan and no stored accounts, so recording the change is all that is needed.
+        log.info("marketplace %s plan=%s", action, plan.get("name", "unknown"))
+    elif event == "installation":
+        log.info("installation %s", action)
+    return {"ok": True}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Privacy - Verified Activity{% endblock %}
+{% block body %}
+<h1>Privacy</h1>
+<p class="note">Last updated 22 December 2026</p>
+<h2>What the app reads</h2>
+<p>With read-only metadata access, it reads commit dates, commit messages, author emails and signature status from the public, non-fork repositories you share with it. It also reads your account creation date and public contribution calendar. It skips private repositories and never reads your code.</p>
+<h2>What becomes public</h2>
+<p>While the app is installed, anyone who knows your username can open your badge and report. They show scores, totals and percentages. They don't show emails, commit messages or repository names.</p>
+<h2>What is kept</h2>
+<p>There is no database. Commit data is used in memory to work out the score and is then discarded. Finished badges and reports are cached for up to about a week. Our hosting provider, Vercel, processes requests and keeps standard access logs, which can include IP addresses and the page requested.</p>
+<h2>Sharing</h2>
+<p>Your data isn't sold, used for advertising or given to anyone beyond the hosting provider. There are no analytics or tracking cookies.</p>
+<h2>Stopping</h2>
+<p>Uninstall the app in your GitHub settings, under Applications. New checks stop at once, and cached copies expire within about a week.</p>
+<h2>Contact</h2>
+<p>Email <a href="mailto:lukejebasundar@gmail.com">lukejebasundar@gmail.com</a>.</p>
+{% endblock %}

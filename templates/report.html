@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ user }} - Verified Activity{% endblock %}
+{% block body %}
+{% if state == "ok" %}
+<h1>{{ user }}</h1>
+{% if report.score is not none %}
+{% set tone = "green" if report.score >= 80 else "amber" if report.score >= 55 else "red" %}
+<div class="hero">{{ squares(report.score|string, tone, "Score: %d out of 100"|format(report.score)) }}<span class="of" aria-hidden="true">/ 100</span></div>
+<p class="lead">{{ report.verdict|capitalize }}, from {{ report.commits }} commits in {{ report.repos }} public {{ "repository" if report.repos == 1 else "repositories" }}.</p>
+{% else %}<p class="lead">There isn't enough data for a score yet.</p>{% endif %}
+<div class="table"><table>
+<thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead>
+<tbody>{% for c in report.checks %}<tr><td>{{ c.name }}</td><td class="{{ c.status }}">{{ c.status|capitalize }}</td><td>{{ c.detail }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="note">This is a signal, not proof. Imported repositories and heavy rebasing can lower a score, and a careful forger can pass.</p>
+{% elif state == "unavailable" %}
+<h1>We couldn't check this right now</h1><p class="lead">GitHub didn't answer as expected. Try again in a minute.</p>
+{% else %}
+<h1>No report here</h1><p class="lead">This account hasn't installed Verified Activity. Only people who install it are checked.</p>
+{% if install_url %}<div class="actions"><a class="button" href="{{ install_url }}">Install on GitHub</a></div>{% endif %}
+{% endif %}
+{% endblock %}

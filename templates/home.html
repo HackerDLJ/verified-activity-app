@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>See what is behind your green squares</h1>
+<p class="lead">Verified Activity checks whether your own commit history looks natural and gives you a badge for your profile. Install it once. There's no workflow file to add.</p>
+<div class="actions">
+{% if install_url %}<a class="button" href="{{ install_url }}">Install on GitHub</a>{% else %}<strong>Coming soon</strong>{% endif %}
+<span class="note">Free. Read-only. Never reads your code.</span>
+</div>
+<img class="banner" src="/banner.png" width="1280" height="640" alt="A score of 100 out of 100, with checks for commit timing, impossible dates, daily rhythm and message variety">
+
+<h2>Connect</h2>
+<ol>
+<li>Install the app and choose which repositories count towards your score.</li>
+<li>Copy the badge line it gives you.</li>
+<li>Paste it into your profile README.</li>
+</ol>
+
+<h2>How it works</h2>
+<p>A contribution graph can be filled with back-dated commits, so green squares say little by themselves. Verified Activity looks at commit dates, patterns, messages and signatures in your public repositories, then scores them from 0 to 100.</p>
+<p>Every badge has a report that explains each check. Results refresh about every six hours.</p>
+
+<h2>What the score means</h2>
+<p>It's a signal, not proof. The checks are hand-picked rules, honest histories can score low, and a careful forger can pass. Only accounts that install the app are checked, so nobody else can run it on you.</p>
+{% endblock %}

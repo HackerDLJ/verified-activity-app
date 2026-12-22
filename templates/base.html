@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Verified Activity{% endblock %}</title>
+<meta name="description" content="A badge that shows what is behind your green squares. Install once, no workflow file needed.">
+<meta property="og:title" content="Verified Activity">
+<meta property="og:image" content="{{ base }}/banner.png">
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="wrap"><img src="/logo.png" alt=""><a href="/">Verified Activity</a></div></header>
+<main><div class="wrap">{% block body %}{% endblock %}</div></main>
+<footer><div class="wrap">
+<nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/HackerDLJ/verified-activity-app/issues">Support</a><a href="https://github.com/HackerDLJ/verified-activity-app">Source code</a></nav>
+An independent project by HackerDLJ. Not made or endorsed by GitHub.
+</div></footer>
+</body>
+</html>

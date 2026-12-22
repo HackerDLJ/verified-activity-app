@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Installed - Verified Activity{% endblock %}
+{% block body %}
+<div class="hero">{{ squares("CONNECTED", label="Connected") }}</div>
+<h1>Now show your badge</h1>
+<p class="lead">Enter your username, then paste the line below into your profile README.</p>
+<label for="user">GitHub username</label>
+<input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="39" placeholder="octocat">
+<pre><code id="snippet">[![Verified Activity]({{ base }}/badge/YOUR_USERNAME.svg)]({{ base }}/report/YOUR_USERNAME)</code></pre>
+<div class="actions"><button class="button" id="copy" type="button">Copy badge line</button><a id="report" href="/" hidden>Open my report</a></div>
+<p class="note" role="status" id="status">The first check can take a few seconds. Opening your report once gets the badge ready.</p>
+<script>
+const base = {{ base|tojson }}, input = document.getElementById('user'), out = document.getElementById('snippet'), link = document.getElementById('report');
+input.addEventListener('input', () => {
+  const ok = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(input.value.trim()), u = ok ? input.value.trim() : 'YOUR_USERNAME';
+  out.textContent = `[![Verified Activity](${base}/badge/${u}.svg)](${base}/report/${u})`;
+  link.hidden = !ok; link.href = `/report/${u}`;
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const s = document.getElementById('status');
+  try { await navigator.clipboard.writeText(out.textContent); s.textContent = 'Copied. Paste it into your README.'; }
+  catch { s.textContent = 'Copying was blocked. Select the line above and copy it by hand.'; }
+});
+</script>
+{% endblock %}
