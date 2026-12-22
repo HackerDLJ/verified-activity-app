@@ -10,16 +10,31 @@
 
 Verified Activity checks whether your own commit history looks natural and turns the result into a badge for your profile. Install it once, paste one line, and it stays up to date by itself.
 
-**Detailed description**
+**Detailed description** (1,000 characters at most)
 
-- **No workflow file.** Install the app, paste one line into your README, and you're done.
-- **Every point explained.** Each badge links to a report covering commit timing, daily rhythm, message variety, signatures and more.
-- **Read-only.** It uses the Metadata permission only. It never reads your code and skips private repositories.
-- **Your choice.** You pick which repositories count, and only accounts that install the app are checked.
-- **Honest about limits.** The score is a signal, not proof, and it isn't a GitHub certification.
+### Connect
+Install the app, choose which repositories count, and paste one line into your profile README. There's no workflow file to add.
 
-**Plan:** Free, $0. "One badge and full report for your account."
+### How it works
+Verified Activity looks at commit dates, daily rhythm, message variety and signatures, then scores your history from 0 to 100. Results refresh about every six hours.
+
+### Every point explained
+Your badge links to a full report, so anyone can see how the score was reached.
+
+### Private by design
+It uses read-only Metadata access. It never reads your code, skips private repositories, and only checks accounts that install it.
+
+### Honest about its limits
+The score is a signal, not proof, and it isn't a GitHub certification.
+
+**Plan:** Free, $0. "Everything included, for every account"
+
+- Profile badge that updates itself
+- Full report with every check explained
+- Read-only access to the repositories you choose
 
 **URLs** (replace DOMAIN): support `https://github.com/HackerDLJ/verified-activity-app/issues`, privacy `https://DOMAIN/privacy`, documentation `https://github.com/HackerDLJ/verified-activity-app#readme`, status `https://DOMAIN/health`
 
 **Images:** logo `public/logo.png`, feature card `listing/feature-card.png`
+
+**Screenshots** (taken from the live app, same size): score report, home page, connected page
