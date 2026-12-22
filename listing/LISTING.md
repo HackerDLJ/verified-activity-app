@@ -33,8 +33,8 @@ The score is a signal, not proof, and it isn't a GitHub certification.
 - Full report with every check explained
 - Read-only access to the repositories you choose
 
-**URLs** (replace DOMAIN): support `https://github.com/HackerDLJ/verified-activity-app/issues`, privacy `https://DOMAIN/privacy`, documentation `https://github.com/HackerDLJ/verified-activity-app#readme`, status `https://DOMAIN/health`
+**URLs**: support `https://github.com/HackerDLJ/verified-activity-app/issues`, privacy `https://verified-activity-app.vercel.app/privacy`, documentation `https://github.com/HackerDLJ/verified-activity-app#readme`, status `https://verified-activity-app.vercel.app/health`
 
 **Images:** logo `public/logo.png`, feature card `listing/feature-card.png`
 
-**Screenshots** (taken from the live app, same size): score report, home page, connected page
+**Screenshots:** `listing/screenshot-1-report.png`, `listing/screenshot-2-home.png`, `listing/screenshot-3-connected.png`
