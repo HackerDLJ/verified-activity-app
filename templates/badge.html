@@ -3,7 +3,7 @@
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
 {% if found %}<div class="opening"><h1 class="handle" style="--letters:{{ user|length + 1 }}"><span>@</span>{{ user }}</h1>
-<img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
+<img class="big" src="/live/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
 <p class="lead">See what's behind these green squares. The report explains every point, and the badge updates by itself.</p>
 <div class="actions"><a class="button" href="/report/{{ user }}">See the full report</a><a href="/get">Get your own badge</a></div></div>
 {% include "_readme.html" %}

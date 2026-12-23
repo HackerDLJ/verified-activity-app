@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from functools import lru_cache
 from urllib.parse import urlencode
@@ -36,9 +37,14 @@ log = logging.getLogger("verified-activity")
 logging.basicConfig(level=logging.INFO)
 
 USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
-BADGE = "public, max-age=0, s-maxage=600, stale-while-revalidate=3600"
+# GitHub keeps its own copy of a badge for five minutes and may go on using it if we're slow or down. Vercel answers
+# from its copy straight away and works out the new score behind the scenes, so nobody waits for it.
+BADGE = "public, max-age=300, stale-while-revalidate=3600, stale-if-error=86400"
+BADGE_CDN = "public, s-maxage=300, stale-while-revalidate=86400"
+PATIENCE = 4  # seconds a badge may take before we send a placeholder instead of leaving a broken picture
 REPORT = "public, max-age=0, s-maxage=300"
 BRIEF = "public, max-age=0, s-maxage=60"
+WAIT = "public, max-age=0, s-maxage=5"
 PRIVATE = "private, no-store"
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
@@ -68,6 +74,7 @@ SAID = {
     "refused": "GitHub didn't accept the change, so nothing was edited. Please try again or do it by hand.",
 }
 visits: dict[str, list[float]] = {}
+workers = ThreadPoolExecutor(8)
 
 
 @lru_cache(maxsize=1)
@@ -120,24 +127,25 @@ def broken(_):
     return problem("Something went wrong", "Try again in a minute.", 500)
 
 
-def public_lookup(user: str) -> tuple[str, Report | None, str]:
+def public_lookup(user: str, host: str) -> tuple[str, Report | None, str]:
     """A short memory in front of ``lookup``, so repeat visits can't be used to hammer GitHub."""
-    key, now = (user.lower(), request.host), time.monotonic()
+    key, now = (user.lower(), host), time.monotonic()
     if key in recent and recent[key][0] > now:
         return recent[key][1]
     if len(recent) > 1000:
         recent.clear()
-    result = lookup(user)
+    result = lookup(user, host)
     recent[key] = (now + (120 if result[2] == "ok" else 30), result)
     return result
 
 
-def lookup(user: str, public: bool = True) -> tuple[str, Report | None, str]:
-    """Return (login, report, state). State is ok, private, not installed, not found or unavailable."""
+def lookup(user: str, host: str | None) -> tuple[str, Report | None, str]:
+    """Without a host, this is the owner looking at their own result."""
+    public = host is not None
     if not USERNAME.fullmatch(user):
         return user, None, "not found"
     try:
-        login, report = service().check(user, request.host if public else None)
+        login, report = service().check(user, host)
         return login, report, "ok"
     except NotShared:
         return user, None, "private"
@@ -160,22 +168,28 @@ def home():
 
 
 @app.get("/badge/<user>.svg")
+@app.get("/live/<user>.svg", endpoint="live")  # for our own pages, so browsers don't mix the picture up with the page
 def badge(user: str):
     if request.query_string and USERNAME.fullmatch(user):
-        return redirect(url_for("badge", user=user), 301)  # extra parameters would only dodge the cache
-    _, report, state = public_lookup(user)
+        return redirect(url_for(request.endpoint, user=user), 301)  # extra parameters would only dodge the cache
+    try:
+        _, report, state = workers.submit(public_lookup, user, request.host).result(PATIENCE)
+    except TimeoutError:
+        report, state = None, "updating"  # the check carries on, so the next request finds it ready
     key, now = (user.lower(), request.host), time.monotonic()
     if state == "ok":
         if len(last_good) > 1000:
             last_good.clear()
         last_good[key] = now + 3600, report
-    elif state == "unavailable" and last_good.get(key, (0, None))[0] > now:
+    elif state in ("unavailable", "updating") and last_good.get(key, (0, None))[0] > now:
         report = last_good[key][1]
     else:
         last_good.pop(key, None)
     # Image proxies hide non-200 responses, so problems are shown inside the badge.
     response = Response(badge_svg(report or Report(None, state, 0)), mimetype="image/svg+xml")
-    response.headers["Cache-Control"] = BADGE if state == "ok" else BRIEF
+    response.headers["Cache-Control"] = BADGE if state == "ok" else WAIT if state == "updating" else BRIEF
+    if state == "ok":
+        response.headers["Vercel-CDN-Cache-Control"] = BADGE_CDN
     response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
     return response
 
@@ -251,7 +265,7 @@ def find_report():
 def report_page(user: str):
     if request.query_string and USERNAME.fullmatch(user):
         return redirect(url_for("report_page", user=user), 301)
-    login, report, state = public_lookup(user)
+    login, report, state = public_lookup(user, request.host)
     status = {"ok": 200, "unavailable": 503}.get(state, 404)
     response = app.make_response((render_template("report.html", user=login, report=report, state=state), status))
     response.headers["Cache-Control"] = REPORT if state == "ok" else BRIEF
@@ -264,7 +278,7 @@ def me():
     user = session.get("user")
     if not user:
         return redirect("/login" if signin.enabled() else "/")
-    login, report, state = lookup(user, public=False)
+    login, report, state = lookup(user, None)
     sharing = {}
     if state == "ok":
         try:

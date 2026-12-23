@@ -8,6 +8,7 @@ import os
 import sys
 import time
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from verified_activity.github import GitHubError  # noqa: E402
 
 import app as web  # noqa: E402
-from github_app import GitHubApp  # noqa: E402
+from github_app import GitHubApp, SteadyClient  # noqa: E402
 from profile_readme import CannotEdit, edit, find_badges, with_one_badge  # noqa: E402
 from squares import grid_word, squares  # noqa: E402
 
@@ -108,7 +109,8 @@ class AppTests(unittest.TestCase):
         r = self.http.get("/badge/luke.svg")
         self.assertEqual((r.status_code, r.mimetype), (200, "image/svg+xml"))
         self.assertIn("100/100 verified", r.text)
-        self.assertIn("s-maxage=600,", r.headers["Cache-Control"])
+        self.assertIn("max-age=300,", r.headers["Cache-Control"])  # GitHub keeps a copy, so it rarely has to wait
+        self.assertIn("stale-while-revalidate=86400", r.headers["Vercel-CDN-Cache-Control"])
 
     def test_opening_a_badge_shows_a_page(self):
         shown = self.http.get("/badge/luke")
@@ -123,7 +125,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)  # doesn't tell who has the app
         self.assertIn("100/100 preview", self.http.get("/preview.svg").text)
         with mock.patch.object(FakeGitHub, "get", side_effect=GitHubError("down")):
-            self.assertIn('src="/badge/luke.svg"', self.http.get("/badge/luke").text)
+            self.assertIn('src="/live/luke.svg"', self.http.get("/badge/luke").text)
         self.assertEqual(self.http.get("/badge/luke.svg").mimetype, "image/svg+xml")
         self.assertEqual(self.http.get("/badge/not..a..name").status_code, 404)
 
@@ -396,6 +398,33 @@ class AppTests(unittest.TestCase):
                 self.assertIn(f"{value}/100 {verdict}", r)
                 self.assertNotEqual(r, good)
             put.assert_not_called()
+
+    def test_a_slow_check_never_leaves_a_broken_picture(self):
+        real = web.lookup
+
+        def slow(user, host):
+            time.sleep(.4)
+            return real(user, host)
+
+        with mock.patch.object(web, "PATIENCE", .1), mock.patch.object(web, "lookup", slow):
+            r = self.http.get("/badge/luke.svg")
+            self.assertEqual((r.status_code, r.mimetype), (200, "image/svg+xml"))
+            self.assertIn("updating", r.text)
+            self.assertEqual(r.headers["Cache-Control"], web.WAIT)
+            time.sleep(.6)
+            self.assertIn("100/100 verified", self.http.get("/badge/luke.svg").text)  # it finished in the meantime
+            web.recent.clear()
+            self.assertIn("100/100 verified", self.http.get("/badge/luke.svg").text)  # the last good one
+            time.sleep(.5)
+
+    def test_a_stumble_at_github_is_tried_again(self):
+        answers = [urllib.error.HTTPError("u", 502, "bad", {}, None), io.BytesIO(b'{"ok": 1}')]
+        with mock.patch("github_app.urllib.request.urlopen", side_effect=answers):
+            self.assertEqual(SteadyClient("t").get("x"), {"ok": 1})
+        with mock.patch("github_app.urllib.request.urlopen",
+                        side_effect=urllib.error.HTTPError("u", 404, "no", {}, None)) as asked:
+            self.assertRaises(GitHubError, SteadyClient("t").get, "x")
+            self.assertEqual(asked.call_count, 1)
 
     def test_badge_stays_up_when_github_is_briefly_down(self):
         good = self.http.get("/badge/luke.svg").text

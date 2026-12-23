@@ -6,18 +6,18 @@
 <h2>What the app reads</h2>
 <p>With read-only metadata access, it reads commit dates, commit messages, author emails and signature status from the public, non-fork repositories you share with it. It also reads your account creation date and public contribution calendar. To see whether you share your badge, it reads the README on your public profile. It skips private repositories and never reads your code.</p>
 <h2>What becomes public</h2>
-<p>Nothing, unless you choose it. Your report is private until you put the badge on your own profile README. While it's there, anyone can open your badge and report, and your badge page also shows your public profile README. Remove it and they become private again, usually within a few minutes for the report and within about an hour for the badge.</p>
+<p>Nothing, unless you choose it. Your report is private until you put the badge on your own profile README. While it's there, anyone can open your badge and report, and your badge page also shows your public profile README. Remove it and they become private again, usually within a few minutes for the report and within a day for the badge picture.</p>
 <p>Reports show scores, totals and percentages. They never show code, emails, commit messages or repository names.</p>
 <h2>Signing in</h2>
 <p>Signing in with GitHub tells the app your username, so it can show your own report. The app keeps the username in a secure cookie that lasts up to 12 hours or until you close the browser. It never stores the access token GitHub issues, and asks GitHub to cancel it straight after reading your username.</p>
 <h2>Editing your profile README</h2>
 <p>The app can edit your profile's README.md only if you've allowed it on GitHub, and only when you press a button to add, switch or remove your badge. If you have no README, it can write one for you, and shows you what it will look like first. It has no write access to any other file.</p>
 <h2>What is kept</h2>
-<p>There is no database. Commit data is used in memory to work out the score and is then discarded. Shared badges and reports are cached for up to about an hour. Private reports are never cached. Our hosting provider, Vercel, processes requests and keeps standard access logs, which can include IP addresses and the page requested.</p>
+<p>There is no database. Commit data is used in memory to work out the score and is then discarded. Shared badges and reports are cached for up to about a day. Private reports are never cached. Our hosting provider, Vercel, processes requests and keeps standard access logs, which can include IP addresses and the page requested.</p>
 <h2>Sharing</h2>
 <p>Your data isn't sold, used for advertising or given to anyone beyond the hosting provider. There are no analytics or tracking cookies.</p>
 <h2>Stopping</h2>
-<p>Uninstall the app in your GitHub settings, under Applications. New checks stop at once, and cached copies expire within about an hour.</p>
+<p>Uninstall the app in your GitHub settings, under Applications. New checks stop at once, and cached copies expire within about a day.</p>
 <h2>Contact</h2>
 <p>Email <a href="mailto:lukejebasundar@gmail.com">lukejebasundar@gmail.com</a>.</p>
 {% endblock %}

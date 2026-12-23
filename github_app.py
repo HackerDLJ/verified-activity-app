@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import jwt
@@ -19,6 +21,22 @@ from profile_readme import CannotEdit
 
 MAX_REPOS = 40  # most recently pushed first
 WORKERS = 10
+
+
+class SteadyClient(Client):
+    """Gives up on a slow answer sooner, and asks a second time when GitHub stumbles."""
+
+    def __init__(self, token: str | None):
+        super().__init__(token, lambda request, timeout: urllib.request.urlopen(request, timeout=min(timeout, 8)))
+
+    def _request(self, url: str, body: dict | None = None):
+        try:
+            return super()._request(url, body)
+        except (GitHubError, OSError) as err:
+            if isinstance(err, GitHubError) and not re.search(r"HTTP 5\d\d|could not reach", str(err)):
+                raise
+            time.sleep(.2)
+            return super()._request(url, body)
 
 
 class NotInstalled(Exception):
@@ -43,7 +61,7 @@ def key_fingerprint(value: str) -> str:
 
 
 class GitHubApp:
-    def __init__(self, app_id: str, private_key: str, exclude: str = "", client_factory=Client):
+    def __init__(self, app_id: str, private_key: str, exclude: str = "", client_factory=SteadyClient):
         self._app_id = app_id
         self._key = load_key(private_key)
         self._exclude = {name.lower() for name in exclude.split()}
@@ -187,14 +205,13 @@ class GitHubApp:
     def check(self, user: str, public_host: str | None = None) -> tuple[str, Report]:
         """Score an account. With ``public_host`` set, refuse unless the owner shares the result."""
         client, login = self._installation_client(user)
-        if public_host and not self._is_shared(client, login, public_host):
-            raise NotShared(login)
-        try:
-            account = fetch_account(client, login)
-        except GitHubError:
-            account = Account()  # the calendar is informational, so carry on without it
-
         failures = []
+
+        def calendar() -> Account:
+            try:
+                return fetch_account(client, login)
+            except (GitHubError, OSError):
+                return Account()  # the calendar is informational, so carry on without it
 
         def load(repo: str):
             try:
@@ -204,9 +221,13 @@ class GitHubApp:
                     failures.append(err)
                 return []
 
-        repos = self._repos(client)
-        with ThreadPoolExecutor(WORKERS) as pool:
+        # Ask for everything at once where possible: a README won't wait long for its badge.
+        with ThreadPoolExecutor(WORKERS + 2) as pool:
+            account, listed = pool.submit(calendar), pool.submit(self._repos, client)
+            if public_host and not self._is_shared(client, login, public_host):
+                raise NotShared(login)
+            repos = listed.result()
             batches = list(pool.map(load, repos))
         if failures and len(failures) * 2 >= len(repos):
             raise failures[0]  # never score an account from mostly missing data
-        return login, analyse(account, [c for batch in batches for c in batch])
+        return login, analyse(account.result(), [c for batch in batches for c in batch])
