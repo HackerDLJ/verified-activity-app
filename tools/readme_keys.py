@@ -11,7 +11,7 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-from keycap import FINE, GRAPHITE, ICON, ROOM, SCALE, keycap, raised
+from keycap import DEEP, FINE, GRAPHITE, GREEN, ICON, ROOM, SCALE, WHITE, keycap, raised
 from PIL import Image
 
 X = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.4 -1.4 26.8 26.8" fill="#3fb950"><path d="M18.24 2.25h3.31l-7.23 '
@@ -20,6 +20,10 @@ X = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.4 -1.4 26.8 26.8" fill
 KEYS = ("github", "x", "linkedin", "instagram", "youtube", "email")
 KEY, GAP, SIDE = 62, 2, 25               # a key, the space between two, and the case at either end
 TALL, TOP = 98, 18                       # the whole picture, and where the keys start
+# Cap, icon, then the case: its rim from top to bottom, the thin line inside that, the frame, the tray and its shade.
+# On white, the tray is pale so that the hairline some screens leave between two pictures can't be seen.
+THEMES = {"dark": (GRAPHITE, GREEN, "#59626e", "#363d46", "#0c0f13", "#2b3138", "#20252b", "#0a0c0f", .95),
+          "light": (WHITE, DEEP, "#ffffff", "#8d99a6", "#9ba6b1", "#f3f5f7", "#d3dae1", "#a9b4bf", .42)}
 TURN = 7                                 # seconds for one round of presses
 
 
@@ -29,16 +33,20 @@ def uri(picture, **options):
     return "data:image/webp;base64," + b64encode(held.getvalue()).decode()
 
 
-def board(wide):
-    """The case, drawn whole in every picture so that light and shadow run on from one to the next."""
+def board(wide, line, tray):
+    """The case, drawn whole in every picture so that light and shadow run on from one to the next.
+
+    At some screen scales a picture's edge falls between two pixels and turns out half see-through. Painting the large
+    parts several times over fills that in, so no line shows where two pictures meet.
+    """
     def slab(grow, corner, fill, extra=""):
         x, y, w, h = 19 - grow, TOP - 6 - grow, wide - 38 + 2 * grow, KEY + 12 + 2 * grow
         return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{corner}" fill="{fill}" {extra}/>'
-    return (slab(9.6, 26.6, "#000", 'opacity=".4" filter="url(#s)" transform="translate(0 1)"') + slab(10.2, 27, "url(#r)")
-            + slab(8.6, 25.6, "#0c0f13") + slab(8, 25, "url(#b)") + slab(0, 17, "#0a0c0f") + slab(0, 17, "url(#d)"))
+    return (slab(10.2, 27, "#000", 'opacity=".22" transform="translate(0 1.3)"') + slab(10.2, 27, "url(#r)")
+            + slab(8.6, 25.6, line) + slab(8, 25, "url(#b)") * 4 + slab(0, 17, tray) * 4 + slab(0, 17, "url(#d)"))
 
 
-def draw(i, icon, cap, wide):
+def draw(i, icon, cap, wide, rim, foot, line, frame, base, tray, dim):
     left = 0 if i == 0 else SIDE - GAP / 2 + i * (KEY + GAP)
     right = wide if i == len(KEYS) - 1 else SIDE - GAP / 2 + (i + 1) * (KEY + GAP)
     x, start = SIDE + i * (KEY + GAP), .6 + i * .3
@@ -50,11 +58,10 @@ def draw(i, icon, cap, wide):
 @keyframes k{{0%,{at[0]}%,{at[4]}%{{transform:none}}{at[1]}%,{at[2]}%{{transform:scale(.915)}}{at[3]}%{{transform:scale(1.012)}}}}
 @keyframes n{{0%,{at[0]}%,{at[3]}%{{opacity:0}}{at[1]}%,{at[2]}%{{opacity:.34}}}}
 @media (prefers-reduced-motion:reduce){{.k,.n{{animation:none}}}}</style>
-<defs><filter id="s" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="1"/></filter>
-<linearGradient id="r" x2="0" y2="1"><stop stop-color="#59626e"/><stop offset="1" stop-color="#363d46"/></linearGradient>
-<linearGradient id="b" x2="0" y2="1"><stop stop-color="#2b3138"/><stop offset="1" stop-color="#20252b"/></linearGradient>
-<linearGradient id="d" x2="0" y2="1"><stop stop-color="#000"/><stop offset=".16" stop-color="#000" stop-opacity="0"/></linearGradient></defs>
-{board(wide)}
+<defs><linearGradient id="r" x2="0" y2="1"><stop stop-color="{rim}"/><stop offset="1" stop-color="{foot}"/></linearGradient>
+<linearGradient id="b" x2="0" y2="1"><stop stop-color="{frame}"/><stop offset="1" stop-color="{base}"/></linearGradient>
+<linearGradient id="d" x2="0" y2="1"><stop stop-opacity="{dim}"/><stop offset=".16" stop-opacity="0"/></linearGradient></defs>
+{board(wide, line, tray)}
 <g class="k"><image x="{x}" y="{TOP}" width="{KEY}" height="{KEY}" href="{cap}"/>
 <image x="{x + inset:g}" y="{TOP + inset:g}" width="{side:g}" height="{side:g}" href="{icon}"/>
 <rect class="n" x="{x + .5}" y="{TOP + .5}" width="{KEY - 1}" height="{KEY - 1}" rx="13"/></g>
@@ -64,8 +71,8 @@ def draw(i, icon, cap, wide):
 
 def main(folder):
     from playwright.sync_api import sync_playwright
-    folder.mkdir(parents=True, exist_ok=True)
-    cap, wide, side = uri(keycap(GRAPHITE), quality=92), 2 * SIDE + len(KEYS) * (KEY + GAP) - GAP, ICON + 2 * ROOM
+    caps = {name: uri(keycap(theme[0], shade=.62 if name == "light" else 1), quality=92) for name, theme in THEMES.items()}
+    wide, side = 2 * SIDE + len(KEYS) * (KEY + GAP) - GAP, ICON + 2 * ROOM
     with sync_playwright() as p:
         page = p.chromium.launch(channel="chrome").new_page(viewport={"width": side, "height": side},
                                                             device_scale_factor=SCALE * FINE)
@@ -73,8 +80,11 @@ def main(folder):
             svg = X if name == "x" else Path(f"public/art/{name}.svg").read_text()
             page.set_content(f'<body style="margin:{ROOM}px">' + svg.replace("<svg", f'<svg width="{ICON}" height="{ICON}"', 1))
             shot = Image.open(BytesIO(page.screenshot(omit_background=True)))
-            icon = raised(np.asarray(shot.getchannel("A"), float) / 255)
-            (folder / f"{name}.svg").write_text(draw(i, uri(icon, quality=95), cap, wide))
+            for mode, (_, green, *case) in THEMES.items():
+                place = folder if mode == "dark" else folder / mode
+                place.mkdir(parents=True, exist_ok=True)
+                icon = raised(np.asarray(shot.getchannel("A"), float) / 255, green)
+                (place / f"{name}.svg").write_text(draw(i, uri(icon, quality=95), caps[mode], wide, *case))
 
 
 if __name__ == "__main__":

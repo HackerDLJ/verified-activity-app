@@ -558,6 +558,26 @@ class AppTests(unittest.TestCase):
                      "www.youtube.com/@dljcodes"):
             self.assertIn(f'href="https://{link}" target="_blank" rel="noopener me"', page)
 
+    def test_our_readme_cards_have_a_light_look(self):
+        import skin
+        plain = io.BytesIO(b'<svg width="9"><rect fill="#F3FAF4" stroke="#CFE5D3"/><path fill="#0A140D"/></svg>')
+        with mock.patch("skin.urllib.request.urlopen", return_value=plain) as asked:
+            r = self.http.get("/skin/about.svg")
+        self.assertIn('fill="#ffffff" stroke="#c5ced8"', r.text)
+        self.assertIn("default-src 'none'", r.headers["Content-Security-Policy"])
+        self.assertTrue(asked.call_args.args[0].full_url.startswith("https://www.gitskins.com/api/section/grid-about?"))
+        with mock.patch("skin.urllib.request.urlopen", side_effect=OSError):
+            r = self.http.get("/skin/footer.svg")                          # their server is down, so send the plain one
+            self.assertEqual((r.status_code, r.headers["Location"]), (302, skin.address("footer")))
+        with mock.patch("skin.urllib.request.urlopen") as asked:
+            for bad in ("evil", "..%2fapp", "https:%2f%2fa.b"):
+                self.assertEqual(self.http.get(f"/skin/{bad}.svg").status_code, 404)
+            self.assertFalse(asked.called)
+        with mock.patch("app.public_lookup", return_value=(None, None, "private")):
+            r = self.http.get("/skin/badge.svg")
+        self.assertIn("#ffffff", r.text)
+        self.assertNotIn("#0d1117\" fill-rule", r.text)
+
     def test_the_keyboard_is_on_every_page(self):
         for path in ("/", "/get", "/badge/luke", "/privacy", "/terms", "/support", "/installed", "/nowhere"):
             page = self.http.get(path).text

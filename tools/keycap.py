@@ -18,7 +18,7 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def keycap(colour, size=SIZE):
+def keycap(colour, size=SIZE, shade=1.0):
     n = size * FINE
     line = (np.arange(n) + .5) / n * 2 - 1
     x, y = np.meshgrid(line, line)
@@ -53,6 +53,7 @@ def keycap(colour, size=SIZE):
     deep = np.where(slope > 0, deep + .22 * smooth(.2, .9, main) * slope, 1)
     lit = (.06 + 1.26 * main + .24 * fill + .10 * bounce) * deep
     lit *= 1 + .05 * (-x - y) * (top < 1)
+    lit = lit ** shade                                                       # under 1, the shadows are softer
     grain = np.random.default_rng(7).normal(0, .008, (size, size)).repeat(FINE, 0).repeat(FINE, 1)
     rgb = np.array(colour)[:, None, None] * (lit + grain) + .12 * shine
     alpha = np.clip((1 - edge) * n / 2 / FINE + .5, 0, 1)
@@ -62,7 +63,7 @@ def keycap(colour, size=SIZE):
     return Image.fromarray((np.clip(small, 0, 1).transpose(1, 2, 0) * 255 + .5).astype("uint8"), "RGBA")
 
 
-GRAPHITE = (.057, .069, .086)
+GRAPHITE, WHITE = (.057, .069, .086), (.78, .80, .81)
 
 ICON, ROOM, SCALE = 24, 4, 4             # the icon on the page, room round it for its shadow, pixels per unit
 
@@ -72,18 +73,21 @@ def blur(mask, radius):
     return np.asarray(picture.filter(ImageFilter.GaussianBlur(radius)), float) / 255
 
 
-def raised(mask):
+GREEN, DEEP = (.050, .485, .082), (.014, .215, .043)      # on a dark cap, and on a white one
+
+
+def raised(mask, colour=GREEN):
     """Shade a flat shape, given four times finer than it's saved, as if it stood a little above the cap."""
     fine = SCALE * FINE
     high = (blur(mask, .30 * fine) * .55 + blur(mask, .62 * fine) * .45) * 1.05 * fine     # a rounded edge
     gy, gx = np.gradient(high)
     slope = (gx * .62 + gy * .80) / np.sqrt(1 + gx ** 2 + gy ** 2)          # above nothing where it faces the light
     lit = np.clip(1 + 1.15 * np.clip(slope, 0, 1) - .85 * np.clip(-slope, 0, 1), 0, 3)
-    green = np.array([.050, .485, .082])[:, None, None] * lit + .20 * np.clip(slope, 0, 1) ** 1.5
+    paint = np.array(colour)[:, None, None] * lit + .20 * np.clip(slope, 0, 1) ** 1.5
     shadow = np.roll(blur(mask, .75 * fine), (int(1.25 * fine), int(.85 * fine)), (0, 1)) * .62
     alpha = mask + shadow * (1 - mask)
-    colour = np.clip(green, 0, 1) ** (1 / 2.2) * mask
-    picture = np.concatenate([colour, alpha[None]])
+    drawn = np.clip(paint, 0, 1) ** (1 / 2.2) * mask
+    picture = np.concatenate([drawn, alpha[None]])
     side = mask.shape[0] // FINE
     small = picture.reshape(4, side, FINE, side, FINE).mean((2, 4))
     small[:3] /= np.maximum(small[3], 1e-4)

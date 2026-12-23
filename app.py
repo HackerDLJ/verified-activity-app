@@ -14,13 +14,14 @@ from datetime import timedelta
 from functools import lru_cache
 from urllib.parse import urlencode
 
-from flask import Flask, Response, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, session, url_for
 from markupsafe import Markup
 from verified_activity.analysis import Report
 from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
 
 import signin
+import skin
 from github_app import GitHubApp, NotInstalled, NotShared, key_fingerprint
 from profile_readme import CannotEdit, starter
 from squares import grid_word
@@ -172,6 +173,10 @@ def home():
 def badge(user: str):
     if request.query_string and USERNAME.fullmatch(user):
         return redirect(url_for(request.endpoint, user=user), 301)  # extra parameters would only dodge the cache
+    return drawn(user)
+
+
+def drawn(user: str, theme: dict | None = None):
     try:
         _, report, state = workers.submit(public_lookup, user, request.host).result(PATIENCE)
     except TimeoutError:
@@ -186,10 +191,31 @@ def badge(user: str):
     else:
         last_good.pop(key, None)
     # Image proxies hide non-200 responses, so problems are shown inside the badge.
-    response = Response(badge_svg(report or Report(None, state, 0)), mimetype="image/svg+xml")
+    picture = badge_svg(report or Report(None, state, 0))
+    response = Response(skin.restyle(picture, theme) if theme else picture, mimetype="image/svg+xml")
     response.headers["Cache-Control"] = BADGE if state == "ok" else WAIT if state == "updating" else BRIEF
     if state == "ok":
         response.headers["Vercel-CDN-Cache-Control"] = BADGE_CDN
+    response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    return response
+
+
+@app.get("/skin/<name>.svg")
+def light_card(name: str):
+    """The cards of our own profile README, in stronger colours for light mode. Nothing else can be asked for."""
+    if name == "badge":
+        return drawn(skin.LOGIN, skin.BADGE)
+    if name not in skin.CARDS:
+        abort(404)
+    try:
+        response = Response(skin.card(name), mimetype="image/svg+xml")
+    except (OSError, ValueError) as err:
+        log.warning("card failed: %s", type(err).__name__)
+        response = redirect(skin.address(name))         # the plain card is better than none
+        response.headers["Cache-Control"] = "public, max-age=60"
+        return response
+    response.headers["Cache-Control"] = "public, max-age=1800, stale-while-revalidate=86400, stale-if-error=86400"
+    response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=1800, stale-while-revalidate=86400"
     response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
     return response
 
