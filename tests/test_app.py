@@ -119,8 +119,9 @@ class AppTests(unittest.TestCase):
         FakeGitHub.shared = False
         page, badge = self.http.get("/report/luke"), self.http.get("/badge/luke.svg")
         self.assertEqual(page.status_code, 404)
-        for text in (page.text, badge.text):
-            self.assertNotIn("100", text.replace("100%", "").split("</title>")[-1] if text is badge.text else text)
+        self.assertNotIn("100", page.text)
+        self.assertIn('aria-label="verified activity: private"', badge.text)
+        self.assertNotIn("/100", badge.text)
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
         stranger = self.http.get("/report/stranger")  # nobody can tell who has installed the app
         self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)
