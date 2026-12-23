@@ -111,6 +111,7 @@ class AppTests(unittest.TestCase):
         page, stranger = self.http.get("/badge/luke"), self.http.get("/badge/stranger")
         self.assertEqual((page.status_code, page.mimetype), (404, "text/html"))
         self.assertIn('src="/preview.svg"', page.text)
+        self.assertNotRegex(page.text, r'href="/(badge|report)/')  # never points visitors at a real person
         self.assertNotIn('class="name"', page.text)
         self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)  # doesn't tell who has the app
         self.assertIn("100/100 preview", self.http.get("/preview.svg").text)
