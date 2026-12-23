@@ -1,21 +1,10 @@
-"""Draws the pictures in the README the app can create, and the icons in the dock on the home page.
-
-Run it again after changing a colour or a word.
-"""
+"""Draws the pictures used in the README the app can create. Run it again after changing a colour or a word."""
 from math import sin
 from pathlib import Path
 
 OUT = Path(__file__).parent.parent / "public" / "art"
 STEP, COLUMNS, ROWS = 12, 70, 6
 GREENS = ("#0e4429", "#006d32", "#26a641", "#39d353")
-BRIGHT = ("#26a641", "#39d353", "#2ea043", "#4ae168")
-# Plain everyday pictures of our own rather than any company's logo.
-ICONS = {
-    "branch": "XXX...XXX XXX...XXX .X.....X. .X.....X. .XX..XXX. .XXXXX... .X....... XXX...... XXX......",
-    "work": "..XXXXX.. ..X...X.. XXXXXXXXX XXXXXXXXX XXX...XXX XXXXXXXXX XXXXXXXXX XXXXXXXXX",
-    "camera": "...XXX... XXXXXXXXX XXX...XXX XX..X..XX XX.XXX.XX XX..X..XX XXX...XXX XXXXXXXXX",
-    "play": "XX...... XXXX.... XXXXXX.. XXXXXXXX XXXXXX.. XXXX.... XX......",
-}
 
 
 def grain(a: int, b: int) -> float:
@@ -56,19 +45,8 @@ def button(text: str, width: int, solid: bool) -> str:
             f'{text}</text></svg>\n')
 
 
-def icon(name: str) -> str:
-    rows = ICONS[name].split()
-    left, top = (9 - len(rows[0])) / 2, (9 - len(rows)) / 2
-    cells = "".join(f'<rect x="{(left + x) * 10 + .6:g}" y="{(top + y) * 10 + .6:g}" width="8.8" height="8.8" rx="2" '
-                    f'fill="{BRIGHT[(x * 7 + y * 5 + x * y) % 4]}"/>'
-                    for y, row in enumerate(rows) for x, cell in enumerate(row) if cell == "X")
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90" viewBox="0 0 90 90">{cells}</svg>\n'
-
-
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for name, art in {"top": wave(True), "bottom": wave(False), "report": button("See the full report", 192, True),
                       "get": button("Get your own badge", 192, False)}.items():
         (OUT / f"{name}.svg").write_text(art)
-    for name in ICONS:
-        (OUT / f"{name}.svg").write_text(icon(name))
