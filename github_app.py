@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import jwt
+from cryptography.hazmat.primitives import serialization
 from verified_activity.analysis import Account, Report, analyse
 from verified_activity.cli import fetch_account, fetch_commits
 from verified_activity.github import Client, GitHubError
@@ -30,6 +32,13 @@ def load_key(value: str) -> str:
     """Accept a PEM as-is, with escaped newlines, or base64 encoded."""
     value = value.strip().replace("\\n", "\n")
     return value if value.startswith("-----BEGIN") else base64.b64decode(value).decode()
+
+
+def key_fingerprint(value: str) -> str:
+    """The fingerprint GitHub lists beside a key. It comes from the public half, so it is safe to show."""
+    public = serialization.load_pem_private_key(load_key(value).encode(), None).public_key()
+    der = public.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return base64.b64encode(hashlib.sha256(der).digest()).decode()
 
 
 class GitHubApp:

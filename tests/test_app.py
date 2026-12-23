@@ -308,6 +308,15 @@ class AppTests(unittest.TestCase):
         rows = grid_word("CONNECTED").split('data-rows="')[1].split('"')[0].split(",")
         self.assertEqual((len(rows), len({len(row) for row in rows})), (7, 1))
 
+    def test_health_shows_which_key_is_in_use(self):
+        ready = {"GITHUB_APP_ID": "1", "GITHUB_PRIVATE_KEY": base64.b64encode(PEM.encode()).decode()}
+        with mock.patch.dict(os.environ, ready):
+            r = self.http.get("/health")
+            self.assertEqual((r.status_code, len(r.json["key"])), (200, 8))
+            self.assertNotIn("PRIVATE", r.text)
+        with mock.patch.dict(os.environ, {**ready, "GITHUB_PRIVATE_KEY": "AAAA"}):
+            self.assertEqual(self.http.get("/health").status_code, 503)
+
     def test_every_page_loads(self):
         for path in ("/", "/installed", "/privacy", "/terms", "/style.css"):
             with self.http.get(path) as r:

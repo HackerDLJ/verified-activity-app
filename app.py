@@ -18,7 +18,7 @@ from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
 
 import signin
-from github_app import GitHubApp, NotInstalled, NotShared
+from github_app import GitHubApp, NotInstalled, NotShared, key_fingerprint
 from profile_readme import CannotEdit
 from squares import grid_word
 
@@ -239,7 +239,12 @@ def terms():
 @app.get("/health")
 def health():
     ready = all(os.environ.get(k) for k in ("GITHUB_APP_ID", "GITHUB_PRIVATE_KEY", "GITHUB_WEBHOOK_SECRET"))
-    return {"status": "ok" if ready else "not configured"}, 200 if ready else 503
+    if not ready:
+        return {"status": "not configured"}, 503
+    try:  # shows which key is in use, so an old one can be deleted safely
+        return {"status": "ok", "key": key_fingerprint(os.environ["GITHUB_PRIVATE_KEY"])[:8]}
+    except ValueError:
+        return {"status": "private key is not readable"}, 503
 
 
 @app.post("/webhook")
