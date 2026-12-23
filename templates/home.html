@@ -11,8 +11,10 @@
 <details{% if problem %} open{% endif %}><summary>Looking for someone else?</summary>{% include "_lookup.html" %}</details>
 {% else %}{% include "_lookup.html" %}
 {% if install_url %}<p class="first">Only reports their owners have shared will open. For your own, <a href="{{ install_url }}">install the app</a>, then <a href="/installed">add your badge</a>.</p>{% endif %}{% endif %}
-<nav class="follow" aria-labelledby="follow"><p id="follow">Made by <strong>HackerDLJ</strong></p>
-<ul>{% for title, link in (("GitHub", "https://github.com/HackerDLJ"), ("LinkedIn", "https://www.linkedin.com/in/lukejebasundar"), ("Instagram", "https://www.instagram.com/lukejebasundar"), ("YouTube", "https://www.youtube.com/@dljcodes")) %}<li><a href="{{ link }}" target="_blank" rel="noopener me">{{ title }}</a></li>{% endfor %}</ul></nav>
+<nav class="follow" aria-labelledby="follow">
+<ul class="dock" id="dock">{% for title, link, icon in (("GitHub", "https://github.com/HackerDLJ", "branch"), ("LinkedIn", "https://www.linkedin.com/in/lukejebasundar", "work"), ("Instagram", "https://www.instagram.com/lukejebasundar", "camera"), ("YouTube", "https://www.youtube.com/@dljcodes", "play")) %}<li><a href="{{ link }}" target="_blank" rel="noopener me"><span class="tile"><img src="/art/{{ icon }}.svg" alt=""></span><span class="tip">{{ title }}</span></a></li>{% endfor %}</ul>
+<p id="follow">Made by <strong>HackerDLJ</strong></p></nav>
+<script src="/dock.js?v=1" defer></script>
 </div>
 
 <h2>Connect</h2>
