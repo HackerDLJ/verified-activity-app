@@ -1,3 +1,3 @@
 flask==3.1.3
 PyJWT[crypto]==2.15.0
-verified-activity @ https://github.com/HackerDLJ/verified-activity/archive/48d7e7390484406a88a8a173dbdbb336bb15b35d.zip
+verified-activity @ https://github.com/HackerDLJ/verified-activity/archive/7ab335534dd42fb6173f677d354cd8caea35f9f0.zip
