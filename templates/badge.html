@@ -1,11 +1,17 @@
 {% extends "base.html" %}
-{% block title %}@{{ user }} - Verified Activity{% endblock %}
+{% block title %}{% if found %}@{{ user }}{% else %}Get your badge{% endif %} - Verified Activity{% endblock %}
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
-<div class="opening"><img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
+{% if found %}<div class="opening"><img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
 {% if user|length <= 16 %}<div class="handle" role="heading" aria-level="1">{{ grid_word("@" + user, max_step=10) }}</div>
 {% else %}<h1>@{{ user }}</h1>{% endif %}
 {% if name %}<p class="name">{{ name }}</p>{% endif %}
 <p class="lead">This badge updates by itself. The report shows how the score was reached.</p>
 <div class="actions"><a class="button" href="/report/{{ user }}">See the full report</a><a href="/">Get your own badge</a></div></div>
+{% else %}<div class="opening"><p class="who"><strong>@{{ user }}</strong> hasn't set up a badge yet</p>
+<img class="big" src="/preview.svg" alt="A preview of the Verified Activity badge">
+<h1>Your green squares deserve a badge like this</h1>
+<p class="lead">Install the app, get your score out of 100, and light up your profile with one button.</p>
+<div class="actions"><a class="button" href="{{ install_url or "/" }}">Install and get my badge</a><a href="/badge/HackerDLJ">See a live one</a></div>
+<p class="first">Free. It never reads your code, and your score stays private until you share it.</p></div>{% endif %}
 {% endblock %}

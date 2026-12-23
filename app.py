@@ -34,7 +34,7 @@ log = logging.getLogger("verified-activity")
 logging.basicConfig(level=logging.INFO)
 
 USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
-BADGE = "public, max-age=300, s-maxage=600, stale-while-revalidate=3600"
+BADGE = "public, max-age=0, s-maxage=600, stale-while-revalidate=3600"
 REPORT = "public, max-age=0, s-maxage=300"
 BRIEF = "public, max-age=0, s-maxage=60"
 PRIVATE = "private, no-store"
@@ -173,6 +173,15 @@ def badge(user: str):
     return response
 
 
+@app.get("/preview.svg")
+def preview():
+    """What a badge looks like. It says so, and it carries nobody's name."""
+    response = Response(badge_svg(Report(100, "preview", 0)), mimetype="image/svg+xml")
+    response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=86400"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    return response
+
+
 @app.get("/badge/<user>")
 def badge_page(user: str):
     """Where vercel.json sends people who open the image itself."""
@@ -180,11 +189,15 @@ def badge_page(user: str):
         return missing(None)
     if request.query_string:
         return redirect(url_for("badge_page", user=user), 301)
+    name, found = "", True
     try:
         user, name = service().person(user, request.host)
-    except (GitHubError, NotInstalled, NotShared, KeyError, ValueError, OSError):
-        name = ""  # looks the same whatever the reason, so it doesn't tell who has installed the app
-    response = app.make_response(render_template("badge.html", user=user, name=name))
+    except (NotInstalled, NotShared):
+        found = False  # the same page for both, so nobody can tell who has the app but keeps it private
+    except (GitHubError, KeyError, ValueError, OSError):
+        pass  # GitHub is down, so let the badge speak for itself
+    response = app.make_response((render_template("badge.html", user=user, name=name, found=found),
+                                  200 if found else 404))
     response.headers["Cache-Control"] = REPORT if name else BRIEF
     return response
 

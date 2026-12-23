@@ -5,7 +5,6 @@ import hmac
 import io
 import json
 import os
-import re
 import sys
 import time
 import unittest
@@ -108,14 +107,15 @@ class AppTests(unittest.TestCase):
         self.assertIn('aria-label="@Luke"', shown.text)
         self.assertIn('<p class="name">Luke &lt;b&gt;J&lt;/b&gt;</p>', shown.text)
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
-        self.assertIn("<h1>@" + "a" * 17, self.http.get("/badge/" + "a" * 17).text)
         FakeGitHub.shared = False
         page, stranger = self.http.get("/badge/luke"), self.http.get("/badge/stranger")
-        self.assertEqual((page.status_code, page.mimetype), (200, "text/html"))
-        self.assertIn('src="/badge/luke.svg"', page.text)
+        self.assertEqual((page.status_code, page.mimetype), (404, "text/html"))
+        self.assertIn('src="/preview.svg"', page.text)
         self.assertNotIn('class="name"', page.text)
-        plain = [re.sub(r'<div class="word".*?</div>', "", p.text, flags=re.S) for p in (page, stranger)]
-        self.assertEqual(plain[1].replace("stranger", "luke"), plain[0])
+        self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)  # doesn't tell who has the app
+        self.assertIn("100/100 preview", self.http.get("/preview.svg").text)
+        with mock.patch.object(FakeGitHub, "get", side_effect=GitHubError("down")):
+            self.assertIn('src="/badge/luke.svg"', self.http.get("/badge/luke").text)
         self.assertEqual(self.http.get("/badge/luke.svg").mimetype, "image/svg+xml")
         self.assertEqual(self.http.get("/badge/not..a..name").status_code, 404)
 

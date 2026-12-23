@@ -1,4 +1,4 @@
-// The opening burst, the word drawn on the grid, and a faint living background.
+// The opening burst, the word drawn on the grid, and a calm glow of green squares down both sides.
 (() => {
   const root = document.documentElement, reveal = () => root.classList.remove('intro');
   const canvas = document.getElementById('field'), ctx = canvas?.getContext('2d');
@@ -10,11 +10,13 @@
     red: ['#da3633', '#f85149', '#c93c37', '#ff7b72']};
   const bright = TONES[word?.dataset.tone] || TONES.green;
   const SWEEP = 1150, SHOW = 900;          // ms: centre to edge, and when the page appears
-  let W, H, step, size, x0, y0, cols, lines, wordCol, wordRow, frame = 0, last = 0, born = 0, lit = false, burst = [], live = new Map();
+  const PAGE = 440;                        // half the text column, which the side lights never enter
+  let W, H, step, size, x0, y0, cols, lines, wordCol, wordRow, frame = 0, tall = 0, born = 0, lit = false, burst = [], sides = [], drawn = 0, calm = 0;
   let intro = root.classList.contains('intro');
 
   const cell = (c, r, colour, alpha = 1) => {
     const x = x0 + c * step, y = y0 + r * step;
+    ctx.clearRect(x - .5, y - .5, size + 1, size + 1);   // otherwise soft corners leave a faint outline behind
     ctx.fillStyle = EMPTY; ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x, y, size, size, size * .22) : ctx.rect(x, y, size, size);
     ctx.fill();
@@ -24,8 +26,30 @@
   const inWord = (c, r) => rows[r - wordRow]?.[c - wordCol] === '1';
   const nearWord = (c, r) => word && r >= wordRow - 1 && r <= wordRow + 7 && c >= wordCol - 1 && c <= wordCol + rows[0].length;
   const pick = a => a[Math.random() * a.length | 0];
-  // The quiet background only lives at the sides, away from the text.
-  const chance = c => { const away = Math.abs(x0 + c * step - W / 2); return away < 470 ? 0 : .3 + .7 * (away - 470) / (W / 2 - 469); };
+  const noise = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+
+  // Which squares can glow: a band along each edge, the same on both sides, that thins out before the text starts.
+  function findSides() {
+    sides = [];
+    const room = Math.min(240, W / 2 - PAGE - 48), reach = Math.max(room, 20);
+    for (let c = 0; c < cols; c++) {
+      const x = x0 + c * step, gap = Math.min(x, W - x - size), k = Math.max(0, Math.round(gap / step));
+      if (gap + size > reach || gap < -size) continue;
+      for (let r = 0; r < lines; r++) if (!nearWord(c, r)) sides.push({c, r, k, y: y0 + r * step, gap: Math.max(0, gap), reach, grain: noise(k + 1, r + 1), was: -1});
+    }
+  }
+  // A slow wave moves down each side. Squares are fullest at the edge and dissolve towards the page.
+  function glow(seconds, strength) {
+    for (const s of sides) {
+      const wave = .5 + .3 * Math.sin(s.y / 120 - seconds * .32) + .2 * Math.sin(s.y / 53 + seconds * .21);
+      const near = 1 - s.gap / (s.reach * (.38 + .62 * wave));
+      const on = near > 0 && s.grain < .12 + near * .62 ? Math.min(1, near * 1.25) * (.45 + .75 * s.grain) * .42 : 0;
+      const level = Math.round(on * strength * 40);
+      if (level === s.was) continue;
+      s.was = level;
+      cell(s.c, s.r, GREENS[1 + Math.min(3, Math.floor((near * .6 + s.grain * .5) * 3.4))], level / 40);
+    }
+  }
 
   function layout() {
     root.classList.add('field-on');
@@ -35,6 +59,7 @@
       word.style.width = `${rows[0].length * step}px`; word.style.height = `${7 * step}px`;
     } else step = 18;
     size = step * .8;
+    canvas.style.height = `${Math.min(6000, Math.max(innerHeight, document.body.offsetHeight))}px`;
     const box = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     W = box.width; H = box.height;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -42,13 +67,14 @@
     wordCol = Math.ceil(left / step); wordRow = Math.ceil(top / step);   // every square, word included, shares one grid
     x0 = left - wordCol * step; y0 = top - wordRow * step;
     cols = Math.ceil((W - x0) / step); lines = Math.ceil((H - y0) / step);
-    live.clear();
     for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) cell(c, r);
+    findSides();
   }
   function plan() {                       // which squares the burst lights, and when
     burst = [];
     const cx = W / 2, cy = Math.min(H, innerHeight) / 2, far = Math.hypot(cx, cy);
     for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) {
+      if (y0 + r * step > innerHeight) break;
       const d = Math.min(1, Math.hypot(x0 + (c + .5) * step - cx, y0 + (r + .5) * step - cy) / far);
       if (Math.random() > .34 + .3 * (1 - d)) continue;
       burst.push({c, r, at: SWEEP * (1 - Math.sqrt(1 - d * .97)) + Math.random() * 130, life: 420 + d * 950 + Math.random() * 260, colour: pick(GREENS)});
@@ -63,7 +89,7 @@
   function tick(now) {
     frame = requestAnimationFrame(tick);
     born ||= now;
-    const age = now - born, dt = Math.min(60, now - last); last = now;
+    const age = now - born;
     if (burst.length) burst = burst.filter(s => {
       const t = age - s.at;
       if (t < 0) return true;
@@ -77,19 +103,13 @@
     const since = age - (root.dataset.played ? SHOW : 0);
     if (word && !lit && since > 0) { lit = since > 1700; drawWord(since); }
     if (burst.length) return;
-    const want = cols * lines * .018;     // then only a faint shimmer
-    for (let n = Math.max(1, dt / 16) * 3; n > 0 && live.size < want; n--) {
-      const c = Math.random() * cols | 0, r = Math.random() * lines | 0, key = r * cols + c;
-      if (Math.random() < chance(c) && !live.has(key) && !nearWord(c, r)) live.set(key, {c, r, start: now, time: 4000 + Math.random() * 4000, colour: pick(GREENS)});
-    }
-    for (const [key, s] of live) {
-      const t = (now - s.start) / s.time;
-      if (t >= 1) { cell(s.c, s.r); live.delete(key); } else cell(s.c, s.r, s.colour, Math.sin(Math.max(0, t) * Math.PI) * .3);
-    }
+    if (now - drawn < 50) return;         // twenty steps a second is plenty for something this slow
+    calm ||= now; drawn = now;
+    glow(now / 1000, Math.min(1, (now - calm) / 1800));
   }
   function start() {
-    cancelAnimationFrame(frame); frame = 0; layout(); burst = []; born = 0; lit = false; last = performance.now();
-    if (still.matches || document.hidden) { intro = false; reveal(); if (word) drawWord(1e6); return; }
+    cancelAnimationFrame(frame); frame = 0; layout(); burst = []; born = 0; lit = false; calm = 0; tall = document.body.offsetHeight;
+    if (still.matches || document.hidden) { intro = false; reveal(); if (word) drawWord(1e6); glow(0, 1); return; }
     if (intro) { root.dataset.played = '1'; plan(); }
     frame = requestAnimationFrame(tick);
   }
@@ -97,10 +117,16 @@
   addEventListener('keydown', skip); addEventListener('pointerdown', skip);
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(frame); frame = 0;
-    if (!document.hidden && !still.matches) born ? (last = performance.now(), frame = requestAnimationFrame(tick)) : start();
+    if (!document.hidden && !still.matches) born ? frame = requestAnimationFrame(tick) : start();
   });
   let width = innerWidth, timer;
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (innerWidth !== width) { width = innerWidth; delete root.dataset.played; start(); } }, 150); });
   still.addEventListener('change', start);
   start();
+  new ResizeObserver(() => {             // the page grew or shrank, for example when a section was opened
+    if (intro || Math.abs(document.body.offsetHeight - tall) < 2) return;
+    tall = document.body.offsetHeight; burst = []; layout();
+    if (word && (lit || still.matches)) drawWord(1e6);
+    if (still.matches) glow(0, 1); else glow(performance.now() / 1000, calm ? 1 : 0);
+  }).observe(document.body);
 })();
