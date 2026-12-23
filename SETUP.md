@@ -15,7 +15,7 @@ At [github.com/settings/apps/new](https://github.com/settings/apps/new), replaci
 | Setup URL | `https://DOMAIN/installed` |
 | Webhook URL | `https://DOMAIN/webhook` |
 | Webhook secret | a long random password |
-| Permissions | Repository, **Metadata: Read-only**. Nothing else. |
+| Permissions | Repository, **Metadata: Read-only**. For the one-button badge, also **Single file: Read and write** with the path `README.md`. Nothing else. |
 | Where can it be installed | Any account |
 
 Then create a private key under **Private keys**. Never commit it or paste it into a chat.

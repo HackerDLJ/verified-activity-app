@@ -4,7 +4,7 @@ Please report problems privately by email to [lukejebasundar@gmail.com](mailto:l
 
 What protects people who use the app:
 
-- It asks GitHub for read-only metadata access and narrows every token to that.
+- It reads repository metadata only, and narrows every token to that. The one exception is the badge button, which uses a token limited to `README.md` in your profile repository.
 - Reports are private until their owner puts the badge on their own profile.
 - Sign-in uses GitHub with a one-time state value and PKCE. The token is cancelled once the username is known.
 - The session cookie is signed, limited to this site, hidden from scripts and expires within 12 hours.

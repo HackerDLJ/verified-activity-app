@@ -4,19 +4,20 @@
 
 [Install Verified Activity](https://github.com/apps/verified-activity) · [Open the app](https://verified-activity-app.vercel.app)
 
-A GitHub App that checks whether your own commit history looks natural and gives you a badge for your profile README. Install it once and paste one line. There's no workflow file to add.
+A GitHub App that checks whether your own commit history looks natural and gives you a badge for your profile README. Install it, sign in, and press one button. There's no workflow file to add.
 
 It uses the scoring from [Verified Activity](https://github.com/HackerDLJ/verified-activity), the GitHub Action.
 
 ## How it works
 
 1. You install the app and choose which repositories to share.
-2. Your badge is served at `/badge/YOUR_NAME.svg`, with an explanation of every check at `/report/YOUR_NAME`.
-3. Shared results are cached and refresh about every hour.
+2. You sign in and see your private report.
+3. If you want to share it, press the button to put the badge on your profile. The badge links to your report.
+4. Shared results are cached and refresh about every hour.
 
 ## Privacy by design
 
-- **Read-only.** It asks for the Metadata permission and nothing else, and it never reads code.
+- **Never touches code.** It reads repository metadata. The only file it can write is `README.md`, and it only edits the one on your profile, when you press the button.
 - **Private by default.** Only you can see your report, until you add the badge to your profile README.
 - **Opt-in.** Accounts that haven't installed it are never checked.
 - **Public work only.** Private repositories and forks are skipped.
