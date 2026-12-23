@@ -1,6 +1,6 @@
 <form class="lookup" action="/report" method="get">
-<label for="user">GitHub username</label>
-<div class="row"><input id="user" name="user" value="{{ entered or "" }}" placeholder="octocat" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required{% if problem %} aria-invalid="true" aria-describedby="problem"{% endif %}>
-<button class="button" type="submit">See report</button></div>
+<label for="user">Look up a shared report</label>
+<div class="row"><input id="user" name="user" value="{{ entered or "" }}" placeholder="GitHub username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required{% if problem %} aria-invalid="true" aria-describedby="problem"{% endif %}>
+<button class="button" type="submit">Look up</button></div>
 {% if problem %}<p class="problem" id="problem">{{ problem }}</p>{% endif %}
 </form>

@@ -9,7 +9,7 @@
 <p>Nothing, unless you choose it. Your report is private until you put the badge on your own profile README. While it's there, anyone can open your badge and report. Remove it and they become private again, usually within a few minutes for the report and within a day for the badge.</p>
 <p>Reports show scores, totals and percentages. They never show code, emails, commit messages or repository names.</p>
 <h2>Signing in</h2>
-<p>Signing in with GitHub tells the app your username, so it can show your own report. The app stores the username in a cookie for this browser session and doesn't keep the access token GitHub issues.</p>
+<p>Signing in with GitHub tells the app your username, so it can show your own report. The app keeps the username in a secure cookie that lasts up to 12 hours or until you close the browser. It never stores the access token GitHub issues, and asks GitHub to cancel it straight after reading your username.</p>
 <h2>What is kept</h2>
 <p>There is no database. Commit data is used in memory to work out the score and is then discarded. Shared badges and reports are cached for up to about a day. Private reports are never cached. Our hosting provider, Vercel, processes requests and keeps standard access logs, which can include IP addresses and the page requested.</p>
 <h2>Sharing</h2>

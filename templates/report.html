@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ user }} - Verified Activity{% endblock %}
-{% block field %}<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.hidden&&(!document.referrer.startsWith(location.origin+"/")||performance.getEntriesByType("navigation")[0]?.type==="reload")){document.documentElement.classList.add("intro");setTimeout(()=>document.documentElement.classList.remove("intro"),3000)}</script><canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=4" defer></script>{% endblock %}
+{% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
 {% if state == "ok" %}
 {% if owner %}<div class="own"><p>{% if shared %}<strong>Shared.</strong> The badge is on your profile, so anyone can open this report.{% else %}<strong>Private.</strong> Only you can see this. To share it, add your badge to your profile README.{% endif %}</p>
@@ -25,11 +25,19 @@
 <h1>One step left, {{ user }}</h1><p class="lead">Install Verified Activity on your account and choose which repositories count.</p>
 {% if install_url %}<div class="actions"><a class="button" href="{{ install_url }}">Install on GitHub</a></div>{% endif %}
 {% else %}
-<h1>No public report for {{ user }}</h1><p class="lead">Reports are private unless their owner chooses to share them.</p>
-<div class="actions">{% if can_sign_in %}<a class="button" href="/me">This is me, sign in</a>{% elif install_url %}<a class="button" href="{{ install_url }}">This is me, install it</a>{% endif %}<a href="/">Back to start</a></div>
+<h1>{{ user }} hasn't shared a report</h1>
+<p class="lead">Reports stay private until their owner shares them. This page looks the same whether or not the app is installed.</p>
+<h2>Is this your account?</h2>
+{% if can_sign_in %}<p>Sign in to see your own report. It stays private.</p>
+<div class="actions"><a class="button" href="/me">Sign in with GitHub</a><a href="/">Back to start</a></div>
+{% else %}<p>If you've installed the app, it's working. To open your report here, add your badge to your profile README. That makes your score and report public.</p>
+<div class="actions"><a class="button" href="/installed">Get my badge line</a>{% if install_url %}<a href="{{ install_url }}">I haven't installed it yet</a>{% endif %}</div>{% endif %}
 {% endif %}
 {% if state == "ok" and owner %}
 <section class="next"><h2>{{ "Your badge" if shared else "Share it" }}</h2><p>{{ "This line is on your profile. Remove it to make your report private again." if shared else "Paste this line into your profile README. Your score and this report then become public." }}</p>
-<pre><code>[![Verified Activity]({{ base }}/badge/{{ user }}.svg)]({{ base }}/report/{{ user }})</code></pre></section>
+<pre><code id="snippet">[![Verified Activity]({{ base }}/badge/{{ user }}.svg)]({{ base }}/report/{{ user }})</code></pre>
+<div class="actions"><button class="button" id="copy" type="button">Copy badge line</button><a href="https://github.com/{{ user }}/{{ user }}">Open my profile README</a></div>
+<p class="note" role="status" id="status">Changes can take a few minutes to show.</p>
+<script src="/badge.js?v=5" defer></script></section>
 {% endif %}
 {% endblock %}

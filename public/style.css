@@ -59,3 +59,5 @@ main,header,footer{transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,
 .own p{margin:0}.plain{font:inherit;color:#79c0ff;background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;white-space:nowrap}
 .opening .actions{justify-content:center;margin:14px 0 24px}
 details{width:100%;max-width:480px;margin-top:8px}summary{color:#79c0ff;cursor:pointer}
+header .mine{margin-left:auto;font-weight:500;color:#79c0ff}
+button.button{font:inherit;font-weight:600;cursor:pointer}

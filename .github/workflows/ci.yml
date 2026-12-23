@@ -11,9 +11,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt ruff
+      - run: pip install -r requirements.txt ruff pip-audit
       - run: ruff check .
+      - run: pip-audit
       - run: python -m unittest discover -s tests -v

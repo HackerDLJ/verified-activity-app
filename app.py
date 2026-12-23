@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import timedelta
 from functools import lru_cache
 
@@ -24,8 +25,9 @@ app = Flask(__name__, static_folder="public", static_url_path="")
 # Sessions only hold a username. The key is derived so there is one less secret to set up.
 _seed = os.environ.get("GITHUB_CLIENT_SECRET", "")
 app.secret_key = hashlib.sha256(b"session:" + _seed.encode()).digest() if _seed else secrets.token_bytes(32)
-app.config.update(SESSION_COOKIE_NAME="va", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True,
-                  SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(days=1))
+app.config.update(SESSION_COOKIE_NAME="__Host-va", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True,
+                  SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+                  MAX_CONTENT_LENGTH=2_000_000)
 app.register_blueprint(signin.bp)
 log = logging.getLogger("verified-activity")
 logging.basicConfig(level=logging.INFO)
@@ -34,6 +36,19 @@ USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
 BADGE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
 REPORT = "public, max-age=0, s-maxage=300"
 BRIEF = "public, max-age=0, s-maxage=60"
+PRIVATE = "private, no-store"
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+                               "style-src-attr 'unsafe-inline'; img-src 'self'; form-action 'self'; "
+                               "base-uri 'none'; frame-ancestors 'none'",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+}
+recent: dict[tuple[str, str], tuple[float, tuple]] = {}  # public results only, for a minute or two
+visits: dict[str, list[float]] = {}
 
 
 @lru_cache(maxsize=1)
@@ -51,10 +66,50 @@ def links():
 
 @app.after_request
 def harden(response: Response) -> Response:
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("X-Frame-Options", "DENY")
+    for name, value in HEADERS.items():
+        response.headers.setdefault(name, value)
     return response
+
+
+@app.before_request
+def slow_down():
+    """Limit how fast one address can look people up. Badges are left out, as GitHub's image proxy shares addresses."""
+    if request.endpoint not in ("report_page", "me", "signin.login", "signin.callback"):
+        return None
+    now, address = time.monotonic(), request.headers.get("X-Real-IP", request.remote_addr or "")
+    if len(visits) > 5000:
+        visits.clear()
+    hits = visits[address] = [t for t in visits.get(address, []) if now - t < 60]
+    if len(hits) >= 30:
+        return problem("Too many requests", "Please wait a minute and try again.", 429)
+    hits.append(now)
+    return None
+
+
+def problem(title: str, text: str, status: int):
+    return render_template("error.html", title=title, text=text), status, {"Cache-Control": "no-store"}
+
+
+@app.errorhandler(404)
+def missing(_):
+    return problem("Page not found", "That address doesn't lead anywhere.", 404)
+
+
+@app.errorhandler(500)
+def broken(_):
+    return problem("Something went wrong", "Try again in a minute.", 500)
+
+
+def public_lookup(user: str) -> tuple[str, Report | None, str]:
+    """A short memory in front of ``lookup``, so repeat visits can't be used to hammer GitHub."""
+    key, now = (user.lower(), request.host), time.monotonic()
+    if key in recent and recent[key][0] > now:
+        return recent[key][1]
+    if len(recent) > 1000:
+        recent.clear()
+    result = lookup(user)
+    recent[key] = (now + (120 if result[2] == "ok" else 30), result)
+    return result
 
 
 def lookup(user: str, public: bool = True) -> tuple[str, Report | None, str]:
@@ -76,12 +131,19 @@ def lookup(user: str, public: bool = True) -> tuple[str, Report | None, str]:
 
 @app.get("/")
 def home():
-    return render_template("home.html", signin_failed=request.args.get("signin") == "failed")
+    viewer = session.get("user")
+    response = app.make_response(render_template("home.html", viewer=viewer,
+                                                 signin_failed=request.args.get("signin") == "failed"))
+    if viewer:
+        response.headers["Cache-Control"] = PRIVATE
+    return response
 
 
 @app.get("/badge/<user>.svg")
 def badge(user: str):
-    _, report, state = lookup(user)
+    if request.query_string and USERNAME.fullmatch(user):
+        return redirect(url_for("badge", user=user), 301)  # extra parameters would only dodge the cache
+    _, report, state = public_lookup(user)
     # Image proxies hide non-200 responses, so problems are shown inside the badge.
     response = Response(badge_svg(report or Report(None, state, 0)), mimetype="image/svg+xml")
     response.headers["Cache-Control"] = BADGE if state == "ok" else BRIEF
@@ -100,7 +162,9 @@ def find_report():
 
 @app.get("/report/<user>")
 def report_page(user: str):
-    login, report, state = lookup(user)
+    if request.query_string and USERNAME.fullmatch(user):
+        return redirect(url_for("report_page", user=user), 301)
+    login, report, state = public_lookup(user)
     status = {"ok": 200, "unavailable": 503}.get(state, 404)
     response = app.make_response((render_template("report.html", user=login, report=report, state=state), status))
     response.headers["Cache-Control"] = REPORT if state == "ok" else BRIEF
@@ -122,7 +186,7 @@ def me():
             pass
     response = app.make_response(render_template("report.html", user=login, report=report, state=state,
                                                  owner=True, shared=shared))
-    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Cache-Control"] = PRIVATE
     return response
 
 

@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import hmac
+import io
 import json
 import os
 import sys
@@ -76,6 +77,8 @@ class AppTests(unittest.TestCase):
         FakeGitHub.calls, FakeGitHub.broken, FakeGitHub.shared = [], False, True
         os.environ["GITHUB_WEBHOOK_SECRET"] = "s3cret"
         web.service.cache_clear()
+        web.recent.clear()
+        web.visits.clear()
         self.real, web.service = web.service, lambda: GitHubApp("1", PEM, "luke/frozen", FakeGitHub)
         self.http = web.app.test_client()
 
@@ -115,6 +118,16 @@ class AppTests(unittest.TestCase):
         stranger = self.http.get("/report/stranger")  # nobody can tell who has installed the app
         self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)
 
+    def test_private_page_never_tells_an_owner_to_install_again(self):
+        FakeGitHub.shared = False
+        page = self.http.get("/report/luke").text
+        self.assertIn('class="button" href="/installed"', page)
+        self.assertNotIn("install it</a>", page)
+        with mock.patch.dict(os.environ, {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}):
+            page = self.http.get("/report/luke").text
+        self.assertIn('class="button" href="/me"', page)
+        self.assertNotIn("/installed", page)
+
     def test_only_the_owner_sees_a_private_report(self):
         FakeGitHub.shared = False
         self.assertEqual(self.http.get("/me").status_code, 302)
@@ -129,7 +142,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.http.get("/me", base_url="https://localhost").status_code, 302)
 
     def test_forged_cookies_and_sign_in_state_are_refused(self):
-        self.http.set_cookie("va", "eyJ1c2VyIjoiTHVrZSJ9.fake.fake", domain="localhost")
+        self.http.set_cookie("__Host-va", "eyJ1c2VyIjoiTHVrZSJ9.fake.fake", domain="localhost")
         self.assertEqual(self.http.get("/me", base_url="https://localhost").status_code, 302)
         env = {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}
         with mock.patch.dict(os.environ, env), mock.patch("signin.exchange", return_value="Luke") as swap:
@@ -144,6 +157,45 @@ class AppTests(unittest.TestCase):
             state = parse_qs(urlparse(self.http.get("/login", base_url="https://localhost").location).query)["state"][0]
             done = self.http.get(f"/callback?code=x&state={state}", base_url="https://localhost")
             self.assertEqual(done.location, "/me")
+
+    def test_sign_in_uses_pkce_and_cancels_the_token(self):
+        env = {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}
+        sent = []
+
+        def fake(call, timeout):
+            sent.append(call)
+            return io.BytesIO(b'{"access_token": "user-token"}')
+
+        with mock.patch.dict(os.environ, env), mock.patch("signin.urllib.request.urlopen", fake), \
+                mock.patch("signin.Client") as client:
+            client.return_value.get.return_value = {"login": "Luke"}
+            asked = parse_qs(urlparse(self.http.get("/login", base_url="https://localhost").location).query)
+            self.assertEqual(asked["code_challenge_method"], ["S256"])
+            done = self.http.get(f"/callback?code=x&state={asked['state'][0]}", base_url="https://localhost")
+        self.assertEqual(done.location, "/me")
+        verifier = parse_qs(sent[0].data.decode())["code_verifier"][0]
+        digest = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        self.assertEqual(asked["code_challenge"], [digest])
+        self.assertEqual((sent[1].method, sent[1].full_url), ("DELETE", "https://api.github.com/applications/id/token"))
+        cookie = done.headers["Set-Cookie"]
+        for part in ("__Host-va=", "Secure", "HttpOnly", "Path=/", "SameSite=Lax"):
+            self.assertIn(part, cookie)
+
+    def test_pages_refuse_inline_scripts(self):
+        for path in ("/", "/installed", "/report/luke", "/report/stranger", "/privacy", "/nowhere"):
+            r = self.http.get(path)
+            self.assertIn("script-src 'self';", r.headers["Content-Security-Policy"])
+            self.assertNotRegex(r.text, r"<script(?![^>]* src=)|\son\w+=", path)
+
+    def test_repeat_lookups_do_not_hammer_github(self):
+        self.http.get("/report/luke")
+        count = len(FakeGitHub.calls)
+        self.http.get("/report/LUKE")
+        self.assertEqual(self.http.get("/report/luke?x=1").location, "/report/luke")
+        self.assertEqual(self.http.get("/badge/luke.svg?x=1").location, "/badge/luke.svg")
+        self.assertEqual(len(FakeGitHub.calls), count)
+        self.assertEqual([self.http.get("/report/stranger").status_code for _ in range(40)][-1], 429)
+        self.assertEqual(self.http.get("/badge/luke.svg").status_code, 200)
 
     def test_bad_usernames_never_reach_github(self):
         for user in ("a%0Ab", "..", "-x", "x" * 40, "%3Cscript%3E"):

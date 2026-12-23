@@ -8,11 +8,11 @@
 <meta property="og:title" content="Verified Activity">
 <meta property="og:image" content="{{ base }}/banner.png">
 <link rel="icon" href="/logo.png">
-<link rel="stylesheet" href="/style.css?v=4">
+<link rel="stylesheet" href="/style.css?v=5">
 </head>
 <body>
 {% block field %}{% endblock %}
-<header><div class="wrap"><img src="/logo.png" alt=""><a href="/">Verified Activity</a></div></header>
+<header><div class="wrap"><img src="/logo.png" alt=""><a href="/">Verified Activity</a>{% if can_sign_in %}<a class="mine" href="/me">My report</a>{% endif %}</div></header>
 <main><div class="wrap">{% block body %}{% endblock %}</div></main>
 <footer><div class="wrap">
 <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/HackerDLJ/verified-activity-app/issues">Support</a><a href="https://github.com/HackerDLJ/verified-activity-app">Source code</a></nav>

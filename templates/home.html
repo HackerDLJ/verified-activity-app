@@ -1,23 +1,24 @@
 {% extends "base.html" %}
-{% block field %}<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.hidden&&(!document.referrer.startsWith(location.origin+"/")||performance.getEntriesByType("navigation")[0]?.type==="reload")){document.documentElement.classList.add("intro");setTimeout(()=>document.documentElement.classList.remove("intro"),3000)}</script><canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=4" defer></script>{% endblock %}
+{% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
 <div class="opening">
 {{ grid_word("VERIFIED", label="Verified") }}
 <h1>See what is behind your green squares</h1>
 <p class="lead">Verified Activity checks whether your own commit history looks natural and gives you a badge for your profile.</p>
-{% if can_sign_in %}<div class="actions"><a class="button" href="/me">Sign in with GitHub</a>{% if install_url %}<a href="{{ install_url }}">Install it first</a>{% endif %}</div>
-<p class="first">Your report is private. Only you can see it unless you add the badge to your profile.</p>
+{% if can_sign_in %}<div class="actions"><a class="button" href="/me">{{ "See my report" if viewer else "Sign in with GitHub" }}</a></div>
+<p class="first">Takes about a minute. Your report is private unless you add the badge to your profile.</p>
 {% if signin_failed %}<p class="problem">Sign-in didn't work. Please try again.</p>{% endif %}
-<details{% if problem %} open{% endif %}><summary>Look up a shared report</summary>{% include "_lookup.html" %}</details>
+<details{% if problem %} open{% endif %}><summary>Looking for someone else?</summary>{% include "_lookup.html" %}</details>
 {% else %}{% include "_lookup.html" %}
-{% if install_url %}<p class="first">First time here? <a href="{{ install_url }}">Install it on GitHub</a>. Reports are private until their owner adds the badge to their profile.</p>{% endif %}{% endif %}
+{% if install_url %}<p class="first">Only reports their owners have shared will open. For your own, <a href="{{ install_url }}">install the app</a>, then <a href="/installed">add your badge</a>.</p>{% endif %}{% endif %}
 </div>
 
 <h2>Connect</h2>
 <ol>
-<li>Install the app and choose which repositories count towards your score.</li>
-<li>Copy the badge line it gives you.</li>
-<li>Paste it into your profile README.</li>
+{% if can_sign_in %}<li>Sign in with GitHub.</li>
+{% endif %}<li>Install the app and choose which repositories count towards your score.</li>
+<li>{{ "See your private report." if can_sign_in else "Copy the badge line it gives you." }}</li>
+<li>{{ "Want to share it? Copy the badge line into your profile README." if can_sign_in else "Paste it into your profile README. That makes your report public." }}</li>
 </ol>
 
 <h2>How it works</h2>
