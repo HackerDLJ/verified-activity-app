@@ -5,7 +5,9 @@
     const page = frame.contentDocument?.body;
     if (!page) return;
     if (!page.children.length) { frame.closest('.profile').hidden = true; return; }
-    frame.style.height = `${Math.min(8000, Math.ceil(page.getBoundingClientRect().height))}px`;
+    const tall = Math.ceil(page.getBoundingClientRect().height);
+    frame.style.height = `${Math.min(8000, tall)}px`;
+    frame.contentDocument.documentElement.style.overflow = tall > 8000 ? '' : 'hidden';   // no second scrollbar
   };
   const start = () => { fit(); if (frame.contentDocument?.body) new ResizeObserver(fit).observe(frame.contentDocument.body); };
   frame.addEventListener('load', start);
