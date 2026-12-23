@@ -189,16 +189,16 @@ def badge_page(user: str):
         return missing(None)
     if request.query_string:
         return redirect(url_for("badge_page", user=user), 301)
-    name, found = "", True
+    found, cache = True, BRIEF
     try:
-        user, name = service().person(user, request.host)
+        user, cache = service().person(user, request.host), REPORT
     except (NotInstalled, NotShared):
         found = False  # the same page for both, so nobody can tell who has the app but keeps it private
     except (GitHubError, KeyError, ValueError, OSError):
         pass  # GitHub is down, so let the badge speak for itself
-    response = app.make_response((render_template("badge.html", user=user, name=name, found=found),
+    response = app.make_response((render_template("badge.html", user=user, found=found),
                                   200 if found else 404))
-    response.headers["Cache-Control"] = REPORT if name else BRIEF
+    response.headers["Cache-Control"] = cache
     return response
 
 

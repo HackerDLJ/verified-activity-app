@@ -63,8 +63,6 @@ class FakeGitHub:
             return {"repositories": [{**repo, "full_name": "Luke/app"}, {**repo, "full_name": "Luke/Frozen"},
                                      {**repo, "full_name": "Luke/secret", "private": True},
                                      {**repo, "full_name": "Luke/forked", "fork": True}]}
-        if path == "users/Luke":
-            return {"login": "Luke", "name": "Luke <b>J</b>"}
         if path == "repos/Luke/Luke/readme":
             text = "# Hi\n![b](https://localhost/badge/luke.svg)" if self.shared else "# Hi"
             text = self.readme if self.readme is not None else text
@@ -104,15 +102,14 @@ class AppTests(unittest.TestCase):
 
     def test_opening_a_badge_shows_a_page(self):
         shown = self.http.get("/badge/luke")
-        self.assertIn('<span>@</span>Luke</h1>', shown.text)
-        self.assertIn('<p class="name">Luke &lt;b&gt;J&lt;/b&gt;</p>', shown.text)
+        self.assertIn("<strong>@Luke</strong> shares their score", shown.text)
+        self.assertNotIn("users/Luke", [c[0] for c in FakeGitHub.calls])  # real names are never looked up
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
         FakeGitHub.shared = False
         page, stranger = self.http.get("/badge/luke"), self.http.get("/badge/stranger")
         self.assertEqual((page.status_code, page.mimetype), (404, "text/html"))
         self.assertIn('src="/preview.svg"', page.text)
         self.assertNotRegex(page.text, r'href="/(badge|report)/')  # never points visitors at a real person
-        self.assertNotIn('class="name"', page.text)
         self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)  # doesn't tell who has the app
         self.assertIn("100/100 preview", self.http.get("/preview.svg").text)
         with mock.patch.object(FakeGitHub, "get", side_effect=GitHubError("down")):

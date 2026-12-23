@@ -2,10 +2,10 @@
 {% block title %}{% if found %}@{{ user }}{% else %}Get your badge{% endif %} - Verified Activity{% endblock %}
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
-{% if found %}<div class="opening"><img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
-<h1 class="handle"><span>@</span>{{ user }}</h1>
-{% if name %}<p class="name">{{ name }}</p>{% endif %}
-<p class="lead">This badge updates by itself. The report shows how the score was reached.</p>
+{% if found %}<div class="opening"><p class="who"><strong>@{{ user }}</strong> shares their score</p>
+<img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
+<h1>See what's behind these green squares</h1>
+<p class="lead">The report explains every point, and the badge updates by itself.</p>
 <div class="actions"><a class="button" href="/report/{{ user }}">See the full report</a><a href="/">Get your own badge</a></div></div>
 {% else %}<div class="opening"><p class="who"><strong>@{{ user }}</strong> hasn't set up a badge yet</p>
 <img class="big" src="/preview.svg" alt="A preview of the Verified Activity badge">
