@@ -27,11 +27,12 @@ It reads repository metadata and never your code. The only file it can edit is R
 ### Honest about its limits
 The score is a signal, not proof, and it isn't a GitHub certification.
 
-**Plan:** Free, $0. "Everything included, for every account"
+**Plan:** Free, $0. "Everything included, for every personal account". Personal accounts only.
 
 - Profile badge that updates itself
 - Full report with every check explained
-- Never reads your code
+- Add or remove your badge with one button
+- Private by default, and never reads your code
 
 **URLs**: support `https://github.com/HackerDLJ/verified-activity-app/issues`, privacy `https://verified-activity-app.vercel.app/privacy`, documentation `https://github.com/HackerDLJ/verified-activity-app#readme`, status `https://verified-activity-app.vercel.app/health`
 

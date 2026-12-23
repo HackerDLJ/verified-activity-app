@@ -38,4 +38,4 @@ Under **Settings > Environment Variables**, add these and redeploy:
 
 ## 4. List it on the Marketplace
 
-The text is in [listing/LISTING.md](listing/LISTING.md). In the draft listing, open **Webhook** and use the same webhook URL and secret with content type `application/json`.
+The text is in [listing/LISTING.md](listing/LISTING.md). In the draft listing, open **Webhook** and use the same webhook URL with content type `application/json`. Give it a new random secret and add that to Vercel as `MARKETPLACE_WEBHOOK_SECRET`.

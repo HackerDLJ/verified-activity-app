@@ -282,6 +282,11 @@ class AppTests(unittest.TestCase):
             headers = {"X-Hub-Signature-256": signature, "X-GitHub-Event": "marketplace_purchase"}
             self.assertEqual(self.http.post("/webhook", data=body, headers=headers,
                                             content_type="application/json").status_code, status)
+        market = "sha256=" + hmac.new(b"other", body, hashlib.sha256).hexdigest()
+        for configured, status in ({}, 401), ({"MARKETPLACE_WEBHOOK_SECRET": "other"}, 200):
+            with mock.patch.dict(os.environ, configured):
+                self.assertEqual(self.http.post("/webhook", data=body, headers={"X-Hub-Signature-256": market},
+                                                content_type="application/json").status_code, status)
         os.environ["GITHUB_WEBHOOK_SECRET"] = ""
         blank = "sha256=" + hmac.new(b"", body, hashlib.sha256).hexdigest()
         self.assertEqual(self.http.post("/webhook", data=body, headers={"X-Hub-Signature-256": blank}).status_code, 401)

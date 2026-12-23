@@ -244,9 +244,11 @@ def health():
 
 @app.post("/webhook")
 def webhook():
-    secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "")
-    expected = "sha256=" + hmac.new(secret.encode(), request.get_data(), hashlib.sha256).hexdigest()
-    if not secret or not hmac.compare_digest(expected, request.headers.get("X-Hub-Signature-256", "")):
+    # The app and its Marketplace listing each have their own webhook, so each can have its own secret.
+    secrets_set = filter(None, map(os.environ.get, ("GITHUB_WEBHOOK_SECRET", "MARKETPLACE_WEBHOOK_SECRET")))
+    given, body = request.headers.get("X-Hub-Signature-256", "").encode(), request.get_data()
+    if not any(hmac.compare_digest(b"sha256=" + hmac.new(s.strip().encode(), body, hashlib.sha256).hexdigest().encode(),
+                                   given) for s in secrets_set):
         return {"error": "bad signature"}, 401
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
