@@ -102,7 +102,7 @@ class AppTests(unittest.TestCase):
 
     def test_opening_a_badge_shows_a_page(self):
         shown = self.http.get("/badge/luke")
-        self.assertIn("<strong>@Luke</strong> shares their score", shown.text)
+        self.assertIn("<span>@</span>Luke</h1>", shown.text)
         self.assertNotIn("users/Luke", [c[0] for c in FakeGitHub.calls])  # real names are never looked up
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
         FakeGitHub.shared = False
@@ -218,7 +218,7 @@ class AppTests(unittest.TestCase):
             asked = parse_qs(urlparse(self.http.get("/login?choose", base_url="https://localhost").location).query)
             self.assertEqual(asked["prompt"], ["select_account"])
             self.http.get("/callback?error=access_denied", base_url="https://localhost")  # changed their mind
-            self.assertIn("<h1>Luke</h1>", self.http.get("/me", base_url="https://localhost").text)
+            self.assertIn("Luke</h1>", self.http.get("/me", base_url="https://localhost").text)
             asked = parse_qs(urlparse(self.http.get("/login?choose", base_url="https://localhost").location).query)
             self.http.get(f"/callback?code=x&state={asked['state'][0]}", base_url="https://localhost")
             page = self.http.get("/me", base_url="https://localhost").text

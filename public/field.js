@@ -1,17 +1,17 @@
-// The opening burst, the word drawn on the grid, and a calm glow of green squares down both sides.
+// The opening burst, the word drawn on the grid, and a calm glow of green squares around the page.
 (() => {
   const root = document.documentElement, reveal = () => root.classList.remove('intro');
   const canvas = document.getElementById('field'), ctx = canvas?.getContext('2d');
   if (!ctx) return reveal();
   const word = document.querySelector('.word'), rows = word ? word.dataset.rows.split(',') : [];
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 1120px)');
   const EMPTY = '#10151b', GREENS = ['#0e4429', '#006d32', '#26a641', '#39d353', '#4ae168'];
   const TONES = {green: ['#26a641', '#39d353', '#2ea043', '#4ae168'], amber: ['#9e6a03', '#d29922', '#bb8009', '#e3b341'],
     red: ['#da3633', '#f85149', '#c93c37', '#ff7b72']};
   const bright = TONES[word?.dataset.tone] || TONES.green;
   const SWEEP = 1150, SHOW = 900;          // ms: centre to edge, and when the page appears
   const PAGE = 440;                        // half the text column, which the side lights never enter
-  let W, H, step, size, x0, y0, cols, lines, wordCol, wordRow, frame = 0, tall = 0, born = 0, lit = false, burst = [], sides = [], drawn = 0, calm = 0;
+  let W, H, step, size, x0, y0, cols, lines, wordCol, wordRow, frame = 0, tall = 0, born = 0, lit = false, burst = [], edges = [], drawn = 0, calm = 0;
   let intro = root.classList.contains('intro');
 
   const cell = (c, r, colour, alpha = 1) => {
@@ -28,21 +28,25 @@
   const pick = a => a[Math.random() * a.length | 0];
   const noise = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
 
-  // Which squares can glow: a band along each edge, the same on both sides, that thins out before the text starts.
-  function findSides() {
-    sides = [];
-    const room = Math.min(240, W / 2 - PAGE - 48), reach = Math.max(room, 20);
-    for (let c = 0; c < cols; c++) {
-      const x = x0 + c * step, gap = Math.min(x, W - x - size), k = Math.max(0, Math.round(gap / step));
-      if (gap + size > reach || gap < -size) continue;
-      for (let r = 0; r < lines; r++) if (!nearWord(c, r)) sides.push({c, r, k, y: y0 + r * step, gap: Math.max(0, gap), reach, grain: noise(k + 1, r + 1), was: -1});
+  // Which squares can glow. Wide screens have a band down each side that thins out before the text starts.
+  // Narrower ones have no room there, so the bands run along the top and bottom of the page instead.
+  function findEdges() {
+    edges = [];
+    const slim = narrow.matches, room = Math.min(240, W / 2 - PAGE - 48);
+    for (let c = 0; c < cols; c++) for (let r = 0; r < lines; r++) {
+      const x = x0 + c * step, y = y0 + r * step, under = H - y - size;
+      const gap = Math.max(0, slim ? Math.min(y, under) : Math.min(x, W - x - size));
+      const reach = !slim ? room : under < y ? 116 : 62;
+      if (gap + size > reach || nearWord(c, r)) continue;
+      const along = slim ? Math.abs(x + size / 2 - W / 2) : y;      // the same on both sides of the middle
+      edges.push({c, r, gap, reach, along, grain: noise(Math.round(gap / step) + 1, Math.round(along / step) + 1), was: -1});
     }
   }
-  // A slow wave moves down each side. Squares are fullest at the edge and dissolve towards the page.
+  // A slow wave moves along each band. Squares are fullest at the edge and dissolve towards the page.
   function glow(seconds, strength) {
-    for (const s of sides) {
-      const wave = .5 + .3 * Math.sin(s.y / 120 - seconds * .32) + .2 * Math.sin(s.y / 53 + seconds * .21);
-      const near = 1 - s.gap / (s.reach * (.38 + .62 * wave));
+    for (const s of edges) {
+      const wave = .5 + .3 * Math.sin(s.along / 120 - seconds * .32) + .2 * Math.sin(s.along / 53 + seconds * .21);
+      const near = 1 - s.gap / (s.reach * (.42 + .58 * wave));
       const on = near > 0 && s.grain < .12 + near * .62 ? Math.min(1, near * 1.25) * (.45 + .75 * s.grain) * .42 : 0;
       const level = Math.round(on * strength * 40);
       if (level === s.was) continue;
@@ -57,7 +61,7 @@
       const free = word.parentElement.clientWidth - (+word.dataset.reserve || 0), fit = free / rows[0].length;
       step = Math.min(+word.dataset.max || 18, fit); if (step >= 10) step = Math.floor(step);
       word.style.width = `${rows[0].length * step}px`; word.style.height = `${7 * step}px`;
-    } else step = 18;
+    } else step = innerWidth <= 600 ? 10 : narrow.matches ? 13 : 18;
     size = step * .8;
     canvas.style.height = `${Math.min(6000, Math.max(innerHeight, document.body.offsetHeight))}px`;
     const box = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
@@ -68,7 +72,7 @@
     x0 = left - wordCol * step; y0 = top - wordRow * step;
     cols = Math.ceil((W - x0) / step); lines = Math.ceil((H - y0) / step);
     for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) cell(c, r);
-    findSides();
+    findEdges();
   }
   function plan() {                       // which squares the burst lights, and when
     burst = [];

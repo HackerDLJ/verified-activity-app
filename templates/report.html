@@ -6,7 +6,7 @@
 {% if owner and said %}<p class="said" role="status">{{ said }}</p>{% endif %}
 {% if owner %}<div class="own"><p>{% if shared %}<strong>Shared.</strong> The badge is on your profile, so anyone can open this report.{% else %}<strong>Private.</strong> Only you can see this. <a href="#share">Share it</a>{% endif %}</p>
 <form method="post" action="/logout"><a href="/login?choose">Switch account</a><button class="plain" type="submit">Sign out</button></form></div>{% endif %}
-<h1>{{ user }}</h1>
+<h1 class="account">{{ user }}</h1>
 {% if report.score is not none %}
 {% set tone = "green" if report.score >= 80 else "amber" if report.score >= 55 else "red" %}
 <div class="hero">{{ grid_word(report.score|string, tone, "Score: %d out of 100"|format(report.score), 24, 110) }}<span class="of" aria-hidden="true">/ 100</span></div>
