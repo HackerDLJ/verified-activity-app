@@ -18,7 +18,7 @@ from verified_activity.github import GitHubError  # noqa: E402
 
 import app as web  # noqa: E402
 from github_app import GitHubApp  # noqa: E402
-from squares import squares  # noqa: E402
+from squares import grid_word, squares  # noqa: E402
 
 RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = RSA.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -141,6 +141,8 @@ class AppTests(unittest.TestCase):
         for score in range(101):
             ET.fromstring(squares(str(score), "red"))
         self.assertEqual(squares("1").count('class="on"'), 10)
+        rows = grid_word("CONNECTED").split('data-rows="')[1].split('"')[0].split(",")
+        self.assertEqual((len(rows), len({len(row) for row in rows})), (7, 1))
 
     def test_every_page_loads(self):
         for path in ("/", "/installed", "/privacy", "/terms", "/style.css"):

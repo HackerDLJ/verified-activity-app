@@ -42,3 +42,12 @@ def squares(text: str, colour: str = "green", label: str | None = None) -> Marku
     width, height = columns * STEP - 5, 7 * STEP - 5
     return Markup(f'<svg class="squares" viewBox="0 0 {width} {height}" style="max-width:{width}px" role="img" '
                   f'aria-label="{escape(label or text)}">{"".join(cells)}</svg>')
+
+
+def grid_word(text: str, colour: str = "green", label: str | None = None,
+              max_step: int = 18, reserve: int = 0) -> Markup:
+    """A word that field.js draws on the page's own grid. The SVG inside is the fallback without JavaScript."""
+    glyphs = [FONT[ch].split() for ch in text.upper() if ch in FONT]
+    rows = ",".join("0".join(glyph[row] for glyph in glyphs) for row in range(7))
+    return Markup(f'<div class="word" data-rows="{rows}" data-tone="{colour}" data-max="{max_step}" '
+                  f'data-reserve="{reserve}">{squares(text, colour, label)}</div>')

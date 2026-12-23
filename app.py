@@ -15,7 +15,7 @@ from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
 
 from github_app import GitHubApp, NotInstalled
-from squares import squares
+from squares import grid_word
 
 app = Flask(__name__, static_folder="public", static_url_path="")
 log = logging.getLogger("verified-activity")
@@ -34,7 +34,8 @@ def service() -> GitHubApp:
 @app.context_processor
 def links():
     slug = os.environ.get("GITHUB_APP_SLUG")
-    return {"squares": squares, "install_url": f"https://github.com/apps/{slug}/installations/new" if slug else None,
+    install_url = f"https://github.com/apps/{slug}/installations/new" if slug else None
+    return {"grid_word": grid_word, "install_url": install_url,
             "base": request.url_root.replace("http://", "https://", 1).rstrip("/")}
 
 
