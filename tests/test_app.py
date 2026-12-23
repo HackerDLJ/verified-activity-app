@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
@@ -22,7 +23,7 @@ from verified_activity.github import GitHubError  # noqa: E402
 
 import app as web  # noqa: E402
 from github_app import GitHubApp  # noqa: E402
-from profile_readme import CannotEdit, edit  # noqa: E402
+from profile_readme import CannotEdit, edit, find_badges, with_one_badge  # noqa: E402
 from squares import grid_word, squares  # noqa: E402
 
 RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -85,6 +86,7 @@ class AppTests(unittest.TestCase):
         os.environ["GITHUB_WEBHOOK_SECRET"] = "s3cret"
         web.service.cache_clear()
         web.recent.clear()
+        web.last_good.clear()
         web.visits.clear()
         self.real, web.service = web.service, lambda: GitHubApp("1", PEM, "luke/frozen", FakeGitHub)
         self.http = web.app.test_client()
@@ -96,7 +98,7 @@ class AppTests(unittest.TestCase):
         r = self.http.get("/badge/luke.svg")
         self.assertEqual((r.status_code, r.mimetype), (200, "image/svg+xml"))
         self.assertIn("100/100 verified", r.text)
-        self.assertIn("s-maxage=3600", r.headers["Cache-Control"])
+        self.assertIn("s-maxage=600,", r.headers["Cache-Control"])
 
     def test_private_forked_and_excluded_repos_are_never_read(self):
         self.http.get("/badge/luke.svg")
@@ -222,12 +224,88 @@ class AppTests(unittest.TestCase):
         self.assertEqual(asked[0], {"repositories": ["Luke"],
                                     "permissions": {"metadata": "read", "single_file": "write"}})
 
+    ACTION = ('<p align="center">\n<a href="https://github.com/marketplace/actions/verified-activity"><img '
+              'src="https://raw.githubusercontent.com/Luke/verified-activity/main/dist/verified-activity.svg" />'
+              '</a>\n</p>\n')
+    OURS = ('\n<!-- verified-activity:start -->\n[![Verified Activity](https://localhost/badge/Luke.svg)]'
+            '(https://localhost/report/Luke)\n<!-- verified-activity:end -->\n')
+
+    def test_a_second_badge_is_never_added(self):
+        FakeGitHub.allowed = {"metadata": "read", "single_file": "write"}
+        self.sign_in()
+        one = self.ACTION.replace("https://raw.githubusercontent.com/Luke/verified-activity/main/dist/verified-activity.svg",
+                                  "https://localhost/badge/Luke.svg").replace(
+                                  "https://github.com/marketplace/actions/verified-activity", "https://localhost/report/Luke")
+        for readme, button in ((f"# Hi\n{self.ACTION}bye\n", "Switch to the live badge"),
+                               (f"# Hi\n{self.ACTION}bye\n{self.OURS}", "Keep one badge")):
+            FakeGitHub.readme = readme
+            self.assertIn(button, self.http.get("/me", base_url="https://localhost").text)
+            sent = self.press("add")[1].call_args.args[2]
+            FakeGitHub.readme = base64.b64decode(sent["content"]).decode()
+            self.assertEqual(FakeGitHub.readme, f"# Hi\n{one}bye\n")
+            page = self.http.get("/me", base_url="https://localhost").text
+            self.assertIn("one live badge", page)
+            self.assertNotIn('value="add"', page)
+            self.assertFalse(self.press("add")[1].called)
+            self.assertIn("already on your profile", self.http.get("/me", base_url="https://localhost").text)
+            gone = self.press("remove")[1].call_args.args[2]
+            self.assertEqual(base64.b64decode(gone["content"]).decode(), '# Hi\n<p align="center">\n</p>\nbye\n')
+
+    def test_every_way_of_writing_a_badge_is_found(self):
+        live, mine = "https://localhost/badge/luke.svg", "dist/verified-activity.svg"
+        for text in (f"![x]({live})", f"![x]({mine})", f"[![x](./{mine})](a.md)", f"<img alt='x' src='{live}?v=2'>",
+                     f'[![x]({live} "t")](https://localhost/report/luke "t")',
+                     f'<a href="b"> <img src="/{mine}"/> </a>', f"![x](https://github.com/LUKE/Luke/raw/main/{mine})",
+                     f"![a](a.svg) ![x]({mine}) ![b](b.svg)\r\n"):
+            self.assertEqual(len(find_badges(text, "Luke", "localhost")), 1, text)
+            new = with_one_badge(text, "Luke", "localhost")
+            self.assertEqual([b.live for b in find_badges(new, "Luke", "localhost")], [True], text)
+            self.assertEqual(with_one_badge(new, "Luke", "localhost"), new)
+        for text in (f"```md\n![x]({mine})\n```\n", f"`![x]({mine})`", f"<!-- ![x]({mine}) -->",
+                     "![x](my-verified-activity.svg)", f"![x](https://raw.githubusercontent.com/someone/x/main/{mine})",
+                     "![x](https://localhost/badge/lukes.svg)",
+                     f"[report]({mine})"):
+            self.assertEqual(find_badges(text, "Luke", "localhost"), [], text)
+            self.assertTrue(with_one_badge(text, "Luke", "localhost").startswith(text))
+
+    def test_strange_readmes_are_searched_quickly(self):
+        began = time.monotonic()
+        for part in ("a/", "<img ", "![", "`", "<!--", "[x", "```\n", "~", "<a href="):
+            find_badges(part * 50_000, "Luke", "localhost")
+        self.assertLess(time.monotonic() - began, 5)
+
+    def test_badge_follows_the_score_without_touching_the_readme(self):
+        good = self.http.get("/badge/luke.svg").text
+        with mock.patch("profile_readme.put") as put, mock.patch("github_app.analyse") as score:
+            for value, verdict in ((62, "mixed signals"), (20, "not verified")):
+                web.recent.clear()
+                score.return_value = web.Report(value, verdict, 60)
+                r = self.http.get("/badge/luke.svg").text
+                self.assertIn(f"{value}/100 {verdict}", r)
+                self.assertNotEqual(r, good)
+            put.assert_not_called()
+
+    def test_badge_stays_up_when_github_is_briefly_down(self):
+        good = self.http.get("/badge/luke.svg").text
+        web.recent.clear()
+        FakeGitHub.broken = True
+        r = self.http.get("/badge/luke.svg")
+        self.assertEqual(r.text, good)
+        self.assertIn("s-maxage=60", r.headers["Cache-Control"])
+        web.recent.clear()
+        FakeGitHub.shared = False  # once it's private, the old score must not come back
+        self.assertIn("private", self.http.get("/badge/luke.svg").text)
+        web.recent.clear()
+        FakeGitHub.shared = True
+        self.assertIn("unavailable", self.http.get("/badge/luke.svg").text)
+
     def test_readme_is_left_alone_when_unsure(self):
         self.assertEqual(self.press("add")[0].status_code, 403)  # signed out
         self.sign_in()
         r, put = self.press("add", form="wrong")
         self.assertEqual((r.status_code, put.called), (403, False))
-        put = self.press("remove")[1]  # pasted by hand, without our markers
+        FakeGitHub.readme = "# Hi\n![b][va]\n\n[va]: https://localhost/badge/luke.svg\n"
+        put = self.press("remove")[1]  # written in a way we can't edit safely
         self.assertFalse(put.called)
         self.assertIn("left it alone", self.http.get("/me", base_url="https://localhost").text)
         huge = {"path": "README.md", "encoding": "none", "content": "", "size": 2_000_000, "sha": "x"}

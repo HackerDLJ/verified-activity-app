@@ -96,11 +96,13 @@ class GitHubApp:
                 return None
             raise
 
+    @staticmethod
+    def _text(readme: dict | None) -> str:
+        return base64.b64decode((readme or {}).get("content", "")).decode("utf-8", "replace")
+
     def _is_shared(self, client: Client, login: str, host: str) -> bool:
         """People share by putting their badge on their own profile README. Nothing else makes a result public."""
-        readme = self._readme(client, login) or {}
-        text = base64.b64decode(readme.get("content", "")).decode("utf-8", "replace").lower()
-        return f"//{host}/badge/{login}.svg".lower() in text
+        return f"//{host}/badge/{login}.svg".lower() in self._text(self._readme(client, login)).lower()
 
     def sharing(self, user: str, host: str) -> dict:
         """What the owner's page needs to offer the right button."""
@@ -108,12 +110,14 @@ class GitHubApp:
         installation = self._installation(app, user)
         client, login = self._installation_client(user)
         readme = self._readme(client, login)
-        return {"shared": self._is_shared(client, login, host), "has_readme": readme is not None,
+        text = self._text(readme)
+        return {"shared": f"//{host}/badge/{login}.svg".lower() in text.lower(),
+                "badges": len(profile_readme.find_badges(text, login, host)), "has_readme": readme is not None,
                 "can_write": (installation.get("permissions") or {}).get("single_file") == "write",
                 "edit_url": (readme or {}).get("html_url", "").replace("/blob/", "/edit/", 1),
                 "settings_url": f"https://github.com/settings/installations/{installation['id']}"}
 
-    def share(self, user: str, host: str, add: bool) -> None:
+    def share(self, user: str, host: str, add: bool) -> str:
         """Edit README.md in the owner's profile repository. The token can reach that file and nothing else."""
         app = self._app_client()
         installation = self._installation(app, user)
@@ -128,7 +132,7 @@ class GitHubApp:
         readme = self._readme(self._client(token), login)
         if readme is None:
             raise CannotEdit("no readme")
-        profile_readme.edit(token, login, host, readme, add)
+        return profile_readme.edit(token, login, host, readme, add)
 
     def check(self, user: str, public_host: str | None = None) -> tuple[str, Report]:
         """Score an account. With ``public_host`` set, refuse unless the owner shares the result."""

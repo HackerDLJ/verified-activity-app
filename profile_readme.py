@@ -7,17 +7,98 @@ import json
 import re
 import urllib.error
 import urllib.request
+from typing import NamedTuple
 
 START, END = "<!-- verified-activity:start -->", "<!-- verified-activity:end -->"
 BLOCK = re.compile(rf"(?:\r?\n)*{re.escape(START)}.*?{re.escape(END)}(?:\r?\n)*", re.S)
+# Text that GitHub shows as code or hides. A badge in here is an example, not a badge.
+UNSEEN = re.compile(r"^(`{3,}+|~{3,}+)[^\n]*+\n.*?(?:^\1|\Z)|<!--.*?(?:-->|\Z)|(?<!`)`[^`\n]++`(?!`)", re.S | re.M)
 
 
 class CannotEdit(Exception):
     """The README was left untouched. The message is a short reason used to pick what to tell the person."""
 
 
+class Badge(NamedTuple):
+    """Where one badge sits in the text, including the link around it."""
+    start: int
+    end: int
+    image: tuple[int, int]
+    link: tuple[int, int] | None
+    live: bool  # served by this app, rather than drawn by the Action
+
+
 def badge_line(login: str, host: str) -> str:
     return f"[![Verified Activity](https://{host}/badge/{login}.svg)](https://{host}/report/{login})"
+
+
+def _addresses(login: str, host: str) -> tuple[str, str]:
+    """Patterns for this person's badge from the app, and from the Action. Other people's badges don't match."""
+    who, more = re.escape(login), r"""(?:\?[^\s"'<>)]*)?"""
+    drawn = (rf"(?:https?://(?:raw\.githubusercontent\.com|(?:www\.)?github\.com)/{who}/|\.{{0,2}}/)?"
+             rf"(?:[\w.-]+/)*verified-activity\.svg{more}")
+    return rf"https?://{re.escape(host)}/badge/{who}\.svg{more}", drawn
+
+
+def _visible(text: str) -> str:
+    return UNSEEN.sub(lambda m: re.sub(r"[^\r\n]", " ", m[0]), text)
+
+
+def find_badges(text: str, login: str, host: str) -> list[Badge]:
+    """Every Verified Activity badge this person already shows, wherever it came from."""
+    live, drawn = _addresses(login, host)
+    seen, found = _visible(text), []
+    either = f"(?P<url>(?P<live>{live})|{drawn})"
+    for image, before, after in (
+        (rf"""!\[[^\]\n]{{0,300}}\]\(\s*{either}(?:\s+["'][^"'\n]*["'])?\s*\)""",
+         r"\[\s*$", r"""\s*\]\(\s*(?P<to>[^\s)]*)(?:\s+["'][^"'\n]*["'])?\s*\)"""),
+        (rf"""<img\b[^<>]*?\ssrc\s*=\s*(?P<q>["']?){either}(?P=q)(?=[\s/>])[^<>]*>""",
+         r"""<a\b[^<>]*?\shref\s*=\s*(?P<q>["'])(?P<to>[^"'<>]*)(?P=q)[^<>]*>\s*$""", r"\s*</a>"),
+    ):
+        for m in re.finditer(image, seen, re.I):
+            start, end, link = m.start(), m.end(), None
+            near = max(0, start - 600)
+            left, right = re.search(before, seen[near:start], re.I), re.compile(after, re.I).match(seen, end)
+            if left and right:
+                link = right.span("to") if "to" in right.groupdict() else tuple(near + i for i in left.span("to"))
+                start, end = near + left.start(), right.end()
+            found.append(Badge(start, end, m.span("url"), link, bool(m["live"])))
+    return sorted(found)
+
+
+def _cut(text: str, badge: Badge) -> str:
+    """Take one badge out, along with its line if nothing else is on it."""
+    start, end = badge.start, badge.end
+    line, stop = text.rfind("\n", 0, start) + 1, text.find("\n", end)
+    stop = len(text) if stop < 0 else stop + 1
+    if not (text[line:start] + text[end:stop]).strip():
+        start, end = line, stop
+    return text[:start] + text[end:]
+
+
+def _switch(text: str, badge: Badge, login: str, host: str) -> str:
+    """Point an existing badge at the live one. Its place, size and layout stay as they were."""
+    spans = [(badge.image, f"https://{host}/badge/{login}.svg")]
+    if badge.link:
+        spans.append((badge.link, f"https://{host}/report/{login}"))
+    for (start, end), url in sorted(spans, reverse=True):
+        text = text[:start] + url + text[end:]
+    return text
+
+
+def with_one_badge(text: str, login: str, host: str) -> str:
+    """Make sure exactly one badge is shown: switch the one that's there, or add one at the end."""
+    badges = find_badges(text, login, host)
+    if len(badges) == 1 and badges[0].live:
+        return text
+    if len(badges) > 1:  # the copy we added ourselves goes first, so the one the person placed stays put
+        rest = without_badge(text)
+        text, badges = (rest, found) if (found := find_badges(rest, login, host)) else (text, badges)
+    if not badges:
+        return with_badge(text, badge_line(login, host))
+    for extra in reversed(badges[1:]):
+        text = _cut(text, extra)
+    return _switch(text, badges[0], login, host)
 
 
 def with_badge(text: str, line: str) -> str:
@@ -42,8 +123,15 @@ def put(token: str, url: str, body: dict) -> None:
         raise CannotEdit("changed" if err.code == 409 else "refused") from err
 
 
-def edit(token: str, login: str, host: str, readme: dict, add: bool) -> None:
-    """Write one file: README.md in the person's own profile repository."""
+def _hidden_copy(text: str, login: str, host: str) -> bool:
+    """A badge written as a theme variant or a reference link, which we can spot but not safely edit."""
+    live, drawn = _addresses(login, host)
+    lead = r"""srcset\s*=\s*["']?|^[ \t]*\[[^\]\n]{1,300}\]:[ \t]*<?"""
+    return bool(re.search(rf"(?:{lead})(?:{live}|{drawn})", _visible(text), re.I | re.M))
+
+
+def edit(token: str, login: str, host: str, readme: dict, add: bool) -> str:
+    """Write one file: README.md in the person's own profile repository. Returns what happened."""
     if readme.get("path") != "README.md":
         raise CannotEdit("by hand")
     if readme.get("encoding") != "base64" or (readme.get("size") and not readme.get("content")):
@@ -52,12 +140,20 @@ def edit(token: str, login: str, host: str, readme: dict, add: bool) -> None:
         text = base64.b64decode(readme["content"]).decode("utf-8")
     except UnicodeDecodeError as err:
         raise CannotEdit("by hand") from err
-    present = f"//{host}/badge/{login}.svg".lower()
-    if (present in text.lower()) == add:
-        return
-    new = with_badge(text, badge_line(login, host)) if add else without_badge(text)
-    if (present in new.lower()) != add:
-        raise CannotEdit("by hand")  # it was pasted in by hand, so we don't guess what to remove
+    present, before = f"//{host}/badge/{login}.svg".lower(), find_badges(text, login, host)
+    if add:
+        new, done = with_one_badge(text, login, host), "switched" if before else "added"
+    else:
+        new, done = without_badge(text), "removed"
+        for badge in reversed([b for b in find_badges(new, login, host) if b.live]):
+            new = _cut(new, badge)
+    after = find_badges(new, login, host)
+    if (present in new.lower()) != add or (add and (len(after) != 1 or _hidden_copy(new, login, host))):
+        raise CannotEdit("by hand")  # written in a way we can't read for sure, so we don't guess
+    if new == text:
+        return "already" if add else "removed"
     put(token, f"https://api.github.com/repos/{login}/{login}/contents/README.md", {
-        "message": "Add activity badge" if add else "Remove activity badge",
+        "message": {"added": "Add activity badge", "switched": "Keep one live activity badge"}.get(
+            done, "Remove activity badge"),
         "content": base64.b64encode(new.encode()).decode(), "sha": readme["sha"]})
+    return done

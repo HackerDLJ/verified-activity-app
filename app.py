@@ -34,7 +34,7 @@ log = logging.getLogger("verified-activity")
 logging.basicConfig(level=logging.INFO)
 
 USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
-BADGE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+BADGE = "public, max-age=300, s-maxage=600, stale-while-revalidate=3600"
 REPORT = "public, max-age=0, s-maxage=300"
 BRIEF = "public, max-age=0, s-maxage=60"
 PRIVATE = "private, no-store"
@@ -49,8 +49,11 @@ HEADERS = {
     "X-Frame-Options": "DENY",
 }
 recent: dict[tuple[str, str], tuple[float, tuple]] = {}  # public results only, for a minute or two
+last_good: dict[tuple[str, str], tuple[float, Report]] = {}  # keeps a badge up while GitHub is briefly down
 SAID = {
     "added": "Your badge is on your profile. Your score and report are now public.",
+    "switched": "Done. Your profile now shows one live badge, in the same place. Your score and report are public.",
+    "already": "Your badge is already on your profile, so nothing was added.",
     "removed": "Your badge is off your profile. Your report is private again within a few minutes.",
     "no access": "The app can't reach your profile repository. Allow it in the app's settings, then try again.",
     "no readme": "You don't have a profile README yet.",
@@ -154,6 +157,15 @@ def badge(user: str):
     if request.query_string and USERNAME.fullmatch(user):
         return redirect(url_for("badge", user=user), 301)  # extra parameters would only dodge the cache
     _, report, state = public_lookup(user)
+    key, now = (user.lower(), request.host), time.monotonic()
+    if state == "ok":
+        if len(last_good) > 1000:
+            last_good.clear()
+        last_good[key] = now + 3600, report
+    elif state == "unavailable" and last_good.get(key, (0, None))[0] > now:
+        report = last_good[key][1]
+    else:
+        last_good.pop(key, None)
     # Image proxies hide non-200 responses, so problems are shown inside the badge.
     response = Response(badge_svg(report or Report(None, state, 0)), mimetype="image/svg+xml")
     response.headers["Cache-Control"] = BADGE if state == "ok" else BRIEF
@@ -209,14 +221,14 @@ def share():
         return problem("Please sign in again", "Nothing was changed.", 403)
     add = request.form.get("do") == "add"
     try:
-        service().share(user, request.host, add)
-        session["said"] = "added" if add else "removed"
+        session["said"] = service().share(user, request.host, add)
     except CannotEdit as err:
         session["said"] = str(err)
     except (GitHubError, NotInstalled, KeyError, ValueError, OSError) as err:
         log.error("share failed: %s", type(err).__name__)
         session["said"] = "refused"
     recent.clear()
+    last_good.clear()
     return redirect("/me", 303)
 
 
