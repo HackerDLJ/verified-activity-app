@@ -1,12 +1,13 @@
-"""Render the keycap in the footer: a real 3D shape, lit from the upper left. Needs numpy and Pillow.
+"""Render the keyboard in the footer: a cap, and icons raised slightly from it, all lit from the upper left.
 
-python tools/keycap.py public/art/key.webp
+Needs numpy, Pillow and Playwright. Run it from the top folder: python tools/keycap.py
 """
 
-import sys
+from io import BytesIO
+from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 SIZE, FINE = 216, 4                     # pixels saved, and how much finer the shape is worked out
 TOP, HEIGHT = .775, .50                 # how much of the width the flat top takes, and how tall the cap is
@@ -63,5 +64,46 @@ def keycap(colour, size=SIZE):
 
 GRAPHITE = (.057, .069, .086)
 
+ICON, ROOM, SCALE = 24, 4, 4             # the icon on the page, room round it for its shadow, pixels per unit
+
+
+def blur(mask, radius):
+    picture = Image.fromarray((np.clip(mask, 0, 1) * 255).astype("uint8"))
+    return np.asarray(picture.filter(ImageFilter.GaussianBlur(radius)), float) / 255
+
+
+def raised(mask):
+    """Shade a flat shape, given four times finer than it's saved, as if it stood a little above the cap."""
+    fine = SCALE * FINE
+    high = (blur(mask, .30 * fine) * .55 + blur(mask, .62 * fine) * .45) * 1.05 * fine     # a rounded edge
+    gy, gx = np.gradient(high)
+    slope = (gx * .62 + gy * .80) / np.sqrt(1 + gx ** 2 + gy ** 2)          # above nothing where it faces the light
+    lit = np.clip(1 + 1.15 * np.clip(slope, 0, 1) - .85 * np.clip(-slope, 0, 1), 0, 3)
+    green = np.array([.050, .485, .082])[:, None, None] * lit + .20 * np.clip(slope, 0, 1) ** 1.5
+    shadow = np.roll(blur(mask, .75 * fine), (int(1.25 * fine), int(.85 * fine)), (0, 1)) * .62
+    alpha = mask + shadow * (1 - mask)
+    colour = np.clip(green, 0, 1) ** (1 / 2.2) * mask
+    picture = np.concatenate([colour, alpha[None]])
+    side = mask.shape[0] // FINE
+    small = picture.reshape(4, side, FINE, side, FINE).mean((2, 4))
+    small[:3] /= np.maximum(small[3], 1e-4)
+    return Image.fromarray((np.clip(small, 0, 1).transpose(1, 2, 0) * 255 + .5).astype("uint8"), "RGBA")
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    art = Path("public/art")
+    keycap(GRAPHITE).save(art / "key.webp", quality=92, method=6)
+    side = ICON + 2 * ROOM
+    with sync_playwright() as p:
+        page = p.chromium.launch(channel="chrome").new_page(viewport={"width": side, "height": side},
+                                                            device_scale_factor=SCALE * FINE)
+        for name in ("github", "linkedin", "instagram", "youtube", "email"):
+            svg = (art / f"{name}.svg").read_text().replace("<svg", f'<svg width="{ICON}" height="{ICON}"', 1)
+            page.set_content(f'<body style="margin:{ROOM}px">{svg}')
+            shot = Image.open(BytesIO(page.screenshot(omit_background=True)))
+            raised(np.asarray(shot.getchannel("A"), float) / 255).save(art / f"key-{name}.webp", quality=95, method=6)
+
+
 if __name__ == "__main__":
-    keycap(GRAPHITE).save(sys.argv[1], quality=92, method=6)
+    main()

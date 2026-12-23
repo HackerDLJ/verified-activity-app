@@ -566,7 +566,7 @@ class AppTests(unittest.TestCase):
 
     def test_every_page_loads(self):
         for path in ("/", "/get", "/installed", "/privacy", "/terms", "/support", "/style.css",
-                     "/art/top.svg", "/readme.css", "/robots.txt",
+                     "/art/top.svg", "/art/key.webp", "/art/key-email.webp", "/keys.js", "/readme.css", "/robots.txt",
                      "/favicon.ico", "/.well-known/security.txt"):
             with self.http.get(path) as r:
                 self.assertEqual(r.status_code, 200, path)

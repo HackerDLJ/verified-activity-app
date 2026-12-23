@@ -99,7 +99,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
 .board{padding:10px;border-radius:27px}
 .keys li{margin:0}.keys a{display:block;position:relative;border-radius:14px;-webkit-tap-highlight-color:transparent}
 .key{display:grid;place-items:center;width:var(--key);height:var(--key);background:url(/art/key.webp?v=1) 0 0/100% 100%;transition:transform .24s cubic-bezier(.3,1.9,.5,1) .05s,filter .2s .05s}
-.key img{pointer-events:none;display:block;width:39%;height:39%}
+.key img{pointer-events:none;display:block;width:52%;height:52%}
 .keys a:active .key{transform:scale(.925);filter:brightness(.72);transition-duration:.05s;transition-delay:0s}
 .keys a:focus-visible{outline:3px solid #79c0ff;outline-offset:-2px;z-index:1}
 @media (hover:hover){.keys a:hover:not(:active) .key{transform:scale(.97);filter:brightness(1.14)}}
