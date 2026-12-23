@@ -56,13 +56,15 @@ def exchange(code: str, verifier: str) -> str:
 def login():
     if not enabled():
         abort(404)
-    session.clear()
+    # Whoever is signed in stays signed in until the new sign-in works, so cancelling changes nothing.
     session["state"], session["verifier"] = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(session["verifier"].encode()).digest()).rstrip(b"=").decode()
-    query = urlencode({"client_id": os.environ["GITHUB_CLIENT_ID"], "state": session["state"],
-                       "code_challenge": challenge, "code_challenge_method": "S256",
-                       "redirect_uri": url_for("signin.callback", _external=True, _scheme="https")})
-    return redirect(f"https://github.com/login/oauth/authorize?{query}")
+    query = {"client_id": os.environ["GITHUB_CLIENT_ID"], "state": session["state"],
+             "code_challenge": challenge, "code_challenge_method": "S256",
+             "redirect_uri": url_for("signin.callback", _external=True, _scheme="https")}
+    if "choose" in request.args:
+        query["prompt"] = "select_account"  # GitHub shows its account picker, even with one account signed in
+    return redirect(f"https://github.com/login/oauth/authorize?{urlencode(query)}")
 
 
 @bp.get("/callback")

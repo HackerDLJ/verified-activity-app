@@ -152,7 +152,7 @@ class AppTests(unittest.TestCase):
         self.assertNotIn("install it</a>", page)
         with mock.patch.dict(os.environ, {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}):
             page = self.http.get("/report/luke").text
-        self.assertIn('class="button" href="/me"', page)
+        self.assertIn('class="button" href="/login?choose"', page)
         self.assertNotIn("/installed", page)
 
     def test_only_the_owner_sees_a_private_report(self):
@@ -207,6 +207,23 @@ class AppTests(unittest.TestCase):
         cookie = done.headers["Set-Cookie"]
         for part in ("__Host-va=", "Secure", "HttpOnly", "Path=/", "SameSite=Lax"):
             self.assertIn(part, cookie)
+
+    def test_people_can_switch_account(self):
+        env = {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}
+        self.sign_in()
+        with mock.patch.dict(os.environ, env), mock.patch("signin.exchange", return_value="Other"):
+            self.assertIn('href="/login?choose">Switch account', self.http.get("/me", base_url="https://localhost").text)
+            asked = parse_qs(urlparse(self.http.get("/login", base_url="https://localhost").location).query)
+            self.assertNotIn("prompt", asked)
+            asked = parse_qs(urlparse(self.http.get("/login?choose", base_url="https://localhost").location).query)
+            self.assertEqual(asked["prompt"], ["select_account"])
+            self.http.get("/callback?error=access_denied", base_url="https://localhost")  # changed their mind
+            self.assertIn("<h1>Luke</h1>", self.http.get("/me", base_url="https://localhost").text)
+            asked = parse_qs(urlparse(self.http.get("/login?choose", base_url="https://localhost").location).query)
+            self.http.get(f"/callback?code=x&state={asked['state'][0]}", base_url="https://localhost")
+            page = self.http.get("/me", base_url="https://localhost").text
+        self.assertIn("One step left, Other", page)
+        self.assertIn("Switch account", page)
 
     def sign_in(self):
         with self.http.session_transaction(base_url="https://localhost") as s:

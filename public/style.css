@@ -56,7 +56,7 @@ main,header,footer{transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,
 .intro main{transform:translateY(14px)}
 @media (prefers-reduced-motion:reduce){main,header,footer{transition:none}}
 .own{display:flex;gap:20px;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:14px 18px;margin-bottom:36px}
-.own p{margin:0}.plain{font:inherit;color:#79c0ff;background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;white-space:nowrap}
+.own p{margin:0}.own form{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 20px;align-items:center;flex:none}.own form a{white-space:nowrap}@media (max-width:640px){.own{flex-direction:column;align-items:flex-start;gap:8px}}.plain{font:inherit;color:#79c0ff;background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;white-space:nowrap}
 .big{width:100%;max-width:620px;aspect-ratio:385/91;object-fit:contain;display:block;margin-bottom:44px}
 .who{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 20px;margin-bottom:36px;overflow-wrap:anywhere}
 .opening .actions{justify-content:center;margin:14px 0 24px}

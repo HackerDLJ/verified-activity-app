@@ -5,7 +5,7 @@
 {{ grid_word("VERIFIED", label="Verified") }}
 <h1>See what is behind your green squares</h1>
 <p class="lead">Verified Activity checks whether your own commit history looks natural and gives you a badge for your profile.</p>
-{% if can_sign_in %}<div class="actions"><a class="button" href="/me">{{ "See my report" if viewer else "Sign in with GitHub" }}</a></div>
+{% if can_sign_in %}<div class="actions"><a class="button" href="{{ "/me" if viewer else "/login?choose" }}">{{ "See my report" if viewer else "Sign in with GitHub" }}</a>{% if viewer %}<a href="/login?choose">Switch account</a>{% endif %}</div>
 <p class="first">Takes about a minute. Your report is private unless you add the badge to your profile.</p>
 {% if signin_failed %}<p class="problem">Sign-in didn't work. Please try again.</p>{% endif %}
 <details{% if problem %} open{% endif %}><summary>Looking for someone else?</summary>{% include "_lookup.html" %}</details>
