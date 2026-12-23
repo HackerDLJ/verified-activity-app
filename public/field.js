@@ -36,7 +36,7 @@
     for (let c = 0; c < cols; c++) for (let r = 0; r < lines; r++) {
       const x = x0 + c * step, y = y0 + r * step, under = H - y - size;
       const gap = Math.max(0, slim ? Math.min(y, under) : Math.min(x, W - x - size));
-      const reach = !slim ? room : under < y ? 116 : 62;
+      const reach = !slim ? room : under < y ? 116 : 70;
       if (gap + size > reach || nearWord(c, r)) continue;
       const along = slim ? Math.abs(x + size / 2 - W / 2) : y;      // the same on both sides of the middle
       edges.push({c, r, gap, reach, along, grain: noise(Math.round(gap / step) + 1, Math.round(along / step) + 1), was: -1});
@@ -46,7 +46,7 @@
   function glow(seconds, strength) {
     for (const s of edges) {
       const wave = .5 + .3 * Math.sin(s.along / 120 - seconds * .32) + .2 * Math.sin(s.along / 53 + seconds * .21);
-      const near = 1 - s.gap / (s.reach * (.42 + .58 * wave));
+      const near = 1 - s.gap / (s.reach * (.5 + .5 * wave));
       const on = near > 0 && s.grain < .12 + near * .62 ? Math.min(1, near * 1.25) * (.45 + .75 * s.grain) * .42 : 0;
       const level = Math.round(on * strength * 40);
       if (level === s.was) continue;
@@ -59,7 +59,7 @@
     root.classList.add('field-on');
     if (word) {
       const free = word.parentElement.clientWidth - (+word.dataset.reserve || 0), fit = free / rows[0].length;
-      step = Math.min(+word.dataset.max || 18, fit); if (step >= 10) step = Math.floor(step);
+      step = Math.min(+word.dataset.max || 18, narrow.matches ? 14 : 24, fit); if (step >= 10) step = Math.floor(step);
       word.style.width = `${rows[0].length * step}px`; word.style.height = `${7 * step}px`;
     } else step = innerWidth <= 600 ? 10 : narrow.matches ? 13 : 18;
     size = step * .8;
