@@ -11,15 +11,17 @@ import secrets
 import time
 from datetime import timedelta
 from functools import lru_cache
+from urllib.parse import urlencode
 
 from flask import Flask, Response, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 from verified_activity.analysis import Report
 from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
 
 import signin
 from github_app import GitHubApp, NotInstalled, NotShared, key_fingerprint
-from profile_readme import CannotEdit
+from profile_readme import CannotEdit, starter
 from squares import grid_word
 
 app = Flask(__name__, static_folder="public", static_url_path="")
@@ -40,7 +42,7 @@ BRIEF = "public, max-age=0, s-maxage=60"
 PRIVATE = "private, no-store"
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
-                               "style-src-attr 'unsafe-inline'; img-src 'self'; form-action 'self'; "
+                               "style-src-attr 'unsafe-inline'; img-src 'self'; frame-src 'self'; form-action 'self'; "
                                "base-uri 'none'; frame-ancestors 'none'",
     "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     "Cross-Origin-Opener-Policy": "same-origin",
@@ -52,6 +54,9 @@ recent: dict[tuple[str, str], tuple[float, tuple]] = {}  # public results only, 
 last_good: dict[tuple[str, str], tuple[float, Report]] = {}  # keeps a badge up while GitHub is briefly down
 SAID = {
     "added": "Your badge is on your profile. Your score and report are now public.",
+    "created": "Your profile README is live, with your badge in it. Your score and report are now public.",
+    "missing": "You don't have a profile repository yet. Create it first, then come back here.",
+    "private": "Your profile repository is private. Make it public on GitHub, then try again.",
     "switched": "Done. Your profile now shows one live badge, in the same place. Your score and report are public.",
     "already": "Your badge is already on your profile, so nothing was added.",
     "removed": "Your badge is off your profile. Your report is private again within a few minutes.",
@@ -87,7 +92,8 @@ def harden(response: Response) -> Response:
 @app.before_request
 def slow_down():
     """Limit how fast one address can look people up. Badges are left out, as GitHub's image proxy shares addresses."""
-    if request.endpoint not in ("report_page", "badge_page", "me", "share", "signin.login", "signin.callback"):
+    if request.endpoint not in ("report_page", "badge_page", "readme", "me", "share",
+                                "signin.login", "signin.callback"):
         return None
     now, address = time.monotonic(), request.headers.get("X-Real-IP", request.remote_addr or "")
     if len(visits) > 5000:
@@ -202,6 +208,35 @@ def badge_page(user: str):
     return response
 
 
+@app.get("/get")
+def get_badge():
+    """Where the button in people's READMEs leads."""
+    return render_template("badge.html", user=None, found=False), 200, {"Cache-Control": REPORT}
+
+
+@app.get("/readme/<user>")
+def readme(user: str):
+    """Someone's README for the frame on our pages. Scripts can't run in it, and it only loads GitHub's own images."""
+    if not USERNAME.fullmatch(user):
+        return missing(None)
+    if request.query_string:
+        return redirect(url_for("readme", user=user), 301)
+    page, status, cache = "", 404, BRIEF
+    try:
+        user, page = service().readme(user, request.host)
+        status, cache = 200, REPORT
+    except (GitHubError, NotInstalled, NotShared, KeyError, ValueError, OSError):
+        pass
+    response = app.make_response((render_template("readme.html", user=user, page=page), status))
+    response.headers["Cache-Control"] = cache
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; style-src 'self'; img-src 'self' https://*.githubusercontent.com https://github.com; "
+        "base-uri https://github.com; form-action 'none'; frame-ancestors 'self'; "
+        "sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox")
+    return response
+
+
 @app.get("/report")
 def find_report():
     """Where the username form on the home page lands."""
@@ -235,6 +270,11 @@ def me():
             sharing = service().sharing(login, request.host)
         except (GitHubError, NotInstalled, KeyError, OSError):
             pass
+    if sharing and not sharing["has_readme"]:
+        new = starter(login, request.host)
+        sharing["draft"] = Markup(new.replace(f"/badge/{login}.svg", "/preview.svg"))
+        sharing["editor_url"] = f"https://github.com/{login}/{login}/new/main?" + urlencode(
+            {"filename": "README.md", "value": new})
     response = app.make_response(render_template("report.html", user=login, report=report, state=state,
                                                  owner=True, form=session.get("form", ""),
                                                  said=SAID.get(session.pop("said", "")), **sharing))
@@ -248,9 +288,9 @@ def share():
     user, form = session.get("user"), session.get("form", "")
     if not user or not form or not hmac.compare_digest(form.encode(), request.form.get("form", "").encode()):
         return problem("Please sign in again", "Nothing was changed.", 403)
-    add = request.form.get("do") == "add"
+    do = request.form.get("do")
     try:
-        session["said"] = service().share(user, request.host, add)
+        session["said"] = service().share(user, request.host, do if do in ("add", "create") else "remove")
     except CannotEdit as err:
         session["said"] = str(err)
     except (GitHubError, NotInstalled, KeyError, ValueError, OSError) as err:

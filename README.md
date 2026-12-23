@@ -15,7 +15,7 @@ It uses the scoring from [Verified Activity](https://github.com/HackerDLJ/verifi
 3. If you want to share it, press the button to put the badge on your profile. The badge links to your report.
 4. The badge follows your score by itself, usually within minutes and at most about an hour after a change.
 
-If your profile already shows a Verified Activity badge, for example from the Action, the button switches it in place, so you never end up with two.
+If your profile already shows a Verified Activity badge, for example from the Action, the button switches it in place, so you never end up with two. If you have no profile README at all, the app can write a first one for you.
 
 ## Privacy by design
 

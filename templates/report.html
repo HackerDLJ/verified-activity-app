@@ -42,10 +42,18 @@
 <p>It updates by itself, so there's nothing to add again. Anyone can open your report. Remove the badge to make it private again.</p>
 {% elif badges %}<h2>You already have a badge</h2>
 <p>It comes from the Verified Activity Action. Switch it to the live badge, which updates by itself and links to your report. It stays in the same place, and your score and this report become public.</p>
+{% elif not has_readme %}<h2>{{ "One step first" if repo == "missing" else "Let's make your profile README" }}</h2>
+<p>{% if repo == "missing" %}Your GitHub profile doesn't have a README yet. It lives in a public repository named <strong>{{ user }}</strong>, so create that, then come back and we'll write the README for you.{% elif repo == "private" %}Your <strong>{{ user }}</strong> repository is private, so GitHub won't show a README from it on your profile. Make it public, then come back here.{% else %}Your <strong>{{ user }}</strong> repository is ready, but it has no README yet. We can write one for you, and your score and this report then become public.{% endif %}</p>
 {% else %}<h2>Share it</h2>
 <p>Put your badge on your GitHub profile. Your score and this report then become public.</p>{% endif %}
-{% if not has_readme %}<p>You need a profile README first. It's a public repository named <strong>{{ user }}</strong> with a README in it.</p>
-<div class="actions"><a class="button" href="https://github.com/new?name={{ user }}">Create my profile README</a></div>
+{% if not has_readme %}
+{% if repo == "missing" %}<div class="actions" data-recheck><a class="button" href="https://github.com/new?owner={{ user }}&amp;name={{ user }}&amp;visibility=public" target="_blank" rel="noopener">Create my repository</a><a href="/me#share">I've made it, check again</a></div>
+{% elif repo == "private" %}<div class="actions" data-recheck><a class="button" href="https://github.com/{{ user }}/{{ user }}/settings" target="_blank" rel="noopener">Open its settings</a><a href="/me#share">Check again</a></div>
+{% elif can_write and reachable %}<form class="actions" method="post" action="/share"><input type="hidden" name="form" value="{{ form }}"><button class="button" name="do" value="create" type="submit">Create my README</button><a href="{{ editor_url }}" target="_blank" rel="noopener">I'll do it on GitHub</a></form>
+{% else %}<div class="actions" data-recheck><a class="button" href="{{ editor_url }}" target="_blank" rel="noopener">Open it on GitHub, ready to save</a><a href="{{ settings_url }}" target="_blank" rel="noopener">Let the app do it</a></div>
+<p class="note">The app can't write to that repository yet. To allow it, add <strong>{{ user }}</strong> in the app's settings on GitHub, then come back.</p>{% endif %}
+<div class="profile draft"><div class="bar"><div><strong>{{ user }}</strong> / README.md</div><span>Preview</span></div><div class="sheet">{{ draft }}</div></div>
+<p class="note">Your real score takes the place of the preview. You can change or delete the README on GitHub whenever you like.</p>
 {% elif can_write %}<form class="actions" method="post" action="/share"><input type="hidden" name="form" value="{{ form }}">{% if not shared or badges > 1 %}<button class="button" name="do" value="add" type="submit">{{ "Keep one badge" if shared else "Switch to the live badge" if badges else "Add badge to my profile" }}</button>{% endif %}{% if shared %}<button class="{{ "plain" if badges > 1 else "button" }}" name="do" value="remove" type="submit">{{ "Remove the live badge" if badges > 1 else "Remove my badge" }}</button>{% endif %}<a href="https://github.com/{{ user }}">Open my profile</a></form>
 <p class="note">This edits your profile's README.md and no other file. {{ "GitHub keeps the old version in the file's history." if badges and (not shared or badges > 1) else "You can undo it at any time." }} <a href="{{ settings_url }}">App settings</a></p>
 {% elif shared %}<div class="actions"><a class="button" href="{{ edit_url }}">Edit my README</a></div>
@@ -55,6 +63,7 @@
 <pre><code id="snippet">[![Verified Activity]({{ base }}/badge/{{ user }}.svg)]({{ base }}/report/{{ user }})</code></pre>
 <button class="button" id="copy" type="button">Copy badge line</button></details>
 <p class="note" role="status" id="status"></p>
-<script src="/badge.js?v=6" defer></script></section>
+<script src="/badge.js?v=7" defer></script></section>
+{% if shared %}{% include "_readme.html" %}{% endif %}
 {% endif %}
 {% endblock %}

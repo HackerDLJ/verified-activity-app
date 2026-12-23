@@ -113,6 +113,37 @@ def without_badge(text: str) -> str:
     return BLOCK.sub(lambda m: end if m.end() == len(text) or m.start() == 0 else end * 2, text, count=1)
 
 
+def starter(login: str, host: str) -> str:
+    """The whole README for someone who has none: their username, the badge and two buttons."""
+    site = f"https://{host}"
+    return f"""<h1 align="center">{login}</h1>
+
+{START}
+<p align="center"><img src="{site}/art/top.svg" width="100%" alt=""></p>
+
+<p align="center">
+<a href="{site}/report/{login}"><img src="{site}/badge/{login}.svg" width="520" alt="Verified Activity badge"></a>
+</p>
+
+<p align="center">See what's behind my green squares.</p>
+
+<p align="center">
+<a href="{site}/report/{login}"><img src="{site}/art/report.svg" height="52" alt="See the full report"></a>
+<a href="{site}/get"><img src="{site}/art/get.svg" height="52" alt="Get your own badge"></a>
+</p>
+
+<p align="center"><img src="{site}/art/bottom.svg" width="100%" alt=""></p>
+{END}
+"""
+
+
+def create(token: str, login: str, host: str) -> str:
+    """Write the first README.md. Without a ``sha``, GitHub refuses if the file already exists."""
+    put(token, f"https://api.github.com/repos/{login}/{login}/contents/README.md", {
+        "message": "Create my profile README", "content": base64.b64encode(starter(login, host).encode()).decode()})
+    return "created"
+
+
 def put(token: str, url: str, body: dict) -> None:
     request = urllib.request.Request(url, method="PUT", data=json.dumps(body).encode(), headers={
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
@@ -120,7 +151,7 @@ def put(token: str, url: str, body: dict) -> None:
     try:
         urllib.request.urlopen(request, timeout=20).close()
     except urllib.error.HTTPError as err:
-        raise CannotEdit("changed" if err.code == 409 else "refused") from err
+        raise CannotEdit("changed" if err.code in (409, 422) else "refused") from err
 
 
 def _hidden_copy(text: str, login: str, host: str) -> bool:

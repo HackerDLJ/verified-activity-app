@@ -2,11 +2,12 @@
 {% block title %}{% if found %}@{{ user }}{% else %}Get your badge{% endif %} - Verified Activity{% endblock %}
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
-{% if found %}<div class="opening"><h1 class="handle{% if user|length > 18 %} long{% endif %}"><span>@</span>{{ user }}</h1>
+{% if found %}<div class="opening"><h1 class="handle" style="--letters:{{ user|length + 1 }}"><span>@</span>{{ user }}</h1>
 <img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
 <p class="lead">See what's behind these green squares. The report explains every point, and the badge updates by itself.</p>
-<div class="actions"><a class="button" href="/report/{{ user }}">See the full report</a><a href="/">Get your own badge</a></div></div>
-{% else %}<div class="opening"><p class="who"><strong>@{{ user }}</strong> hasn't set up a badge yet</p>
+<div class="actions"><a class="button" href="/report/{{ user }}">See the full report</a><a href="/get">Get your own badge</a></div></div>
+{% include "_readme.html" %}
+{% else %}<div class="opening">{% if user %}<p class="who"><strong>@{{ user }}</strong> hasn't set up a badge yet</p>{% endif %}
 <img class="big" src="/preview.svg" alt="A preview of the Verified Activity badge">
 <h1>Your green squares deserve a badge like this</h1>
 <p class="lead">Install the app, get your score out of 100, and light up your profile with one button.</p>

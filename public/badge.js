@@ -17,6 +17,11 @@
   };
   if (input) { input.addEventListener('input', fill); fill(); }   // fill again in case the browser restored the name
   document.getElementById('copy').addEventListener('click', copy);
+  // Someone went to GitHub to finish a step. When they come back, see whether it's done.
+  if (document.querySelector('[data-recheck]')) {
+    let left = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) left = true; else if (left) location.reload(); });
+  }
   open?.addEventListener('click', async () => {
     if (await copy()) location.href = open.dataset.edit || `https://github.com/${name()}/${name()}/edit/main/README.md`;
   });

@@ -14,6 +14,7 @@ from verified_activity.cli import fetch_account, fetch_commits
 from verified_activity.github import Client, GitHubError
 
 import profile_readme
+import readme_page
 from profile_readme import CannotEdit
 
 MAX_REPOS = 40  # most recently pushed first
@@ -64,7 +65,7 @@ class GitHubApp:
             raise NotInstalled(user)
         return installation
 
-    def _installation_client(self, user: str) -> tuple[Client, str]:
+    def _installation_token(self, user: str) -> tuple[str, str]:
         app = self._app_client()
         installation = self._installation(app, user)
         # Ask for the narrowest token possible, whatever the app was granted.
@@ -72,7 +73,11 @@ class GitHubApp:
             f"https://api.github.com/app/installations/{installation['id']}/access_tokens",
             {"permissions": {"metadata": "read"}},
         )["token"]
-        return self._client(token), installation["account"]["login"]
+        return token, installation["account"]["login"]
+
+    def _installation_client(self, user: str) -> tuple[Client, str]:
+        token, login = self._installation_token(user)
+        return self._client(token), login
 
     def _repos(self, client: Client) -> list[str]:
         """Public, non-fork repositories the person chose to share with the app."""
@@ -111,11 +116,43 @@ class GitHubApp:
         client, login = self._installation_client(user)
         readme = self._readme(client, login)
         text = self._text(readme)
-        return {"shared": f"//{host}/badge/{login}.svg".lower() in text.lower(),
+        repo = self._profile_repo(client, login) if readme is None else "ready"
+        return {"repo": repo, "reachable": self._reaches(client, installation, login),
+                "shared": f"//{host}/badge/{login}.svg".lower() in text.lower(),
                 "badges": len(profile_readme.find_badges(text, login, host)), "has_readme": readme is not None,
                 "can_write": (installation.get("permissions") or {}).get("single_file") == "write",
                 "edit_url": (readme or {}).get("html_url", "").replace("/blob/", "/edit/", 1),
                 "settings_url": f"https://github.com/settings/installations/{installation['id']}"}
+
+    @staticmethod
+    def _profile_repo(client: Client, login: str) -> str:
+        """Whether the repository a profile README lives in is there: missing, private or ready."""
+        try:
+            return "private" if client.get(f"repos/{login}/{login}").get("private") else "ready"
+        except GitHubError as err:
+            if "404" in str(err):
+                return "missing"
+            raise
+
+    @staticmethod
+    def _reaches(client: Client, installation: dict, login: str) -> bool:
+        """Whether the person let the app into their profile repository."""
+        if installation.get("repository_selection") != "selected":
+            return True
+        for page in range(1, 6):
+            batch = client.get(f"installation/repositories?per_page=100&page={page}")["repositories"]
+            if any(r["full_name"].lower() == f"{login}/{login}".lower() for r in batch):
+                return True
+            if len(batch) < 100:
+                break
+        return False
+
+    def readme(self, user: str, host: str) -> tuple[str, str]:
+        """The profile README of someone who shares their badge, as GitHub renders it, minus the badge."""
+        token, login = self._installation_token(user)
+        if not self._is_shared(self._client(token), login, host):
+            raise NotShared(login)
+        return login, readme_page.without_badge(readme_page.rendered(token, login), login, host)
 
     def person(self, user: str, host: str) -> str:
         """The username as its owner writes it, once they share their badge. Real names are never looked up."""
@@ -124,7 +161,7 @@ class GitHubApp:
             raise NotShared(login)
         return login
 
-    def share(self, user: str, host: str, add: bool) -> str:
+    def share(self, user: str, host: str, do: str) -> str:
         """Edit README.md in the owner's profile repository. The token can reach that file and nothing else."""
         app = self._app_client()
         installation = self._installation(app, user)
@@ -138,8 +175,12 @@ class GitHubApp:
             raise CannotEdit("no access") from err
         readme = self._readme(self._client(token), login)
         if readme is None:
-            raise CannotEdit("no readme")
-        return profile_readme.edit(token, login, host, readme, add)
+            if do != "create":
+                raise CannotEdit("no readme")
+            if (repo := self._profile_repo(self._client(token), login)) != "ready":
+                raise CannotEdit(repo)
+            return profile_readme.create(token, login, host)
+        return profile_readme.edit(token, login, host, readme, do != "remove")
 
     def check(self, user: str, public_host: str | None = None) -> tuple[str, Report]:
         """Score an account. With ``public_host`` set, refuse unless the owner shares the result."""

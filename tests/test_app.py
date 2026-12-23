@@ -38,6 +38,8 @@ class FakeGitHub:
     shared = True
     allowed: dict = {"metadata": "read"}
     readme = None
+    repo = "ready"
+    selection = "all"
 
     def __init__(self, token):
         self.token = token
@@ -57,12 +59,19 @@ class FakeGitHub:
                 return {"id": 2, "suspended_at": "2026-01-01T00:00:00Z", "account": {"login": "gone"}}
             if "/luke/" not in path.lower():
                 raise GitHubError("not found or no access (404): x")
-            return {"id": 1, "suspended_at": None, "account": {"login": "Luke"}, "permissions": self.allowed}
+            return {"id": 1, "suspended_at": None, "account": {"login": "Luke"}, "permissions": self.allowed,
+                    "repository_selection": self.selection}
         if path.startswith("installation/repositories"):
             repo = {"private": False, "fork": False, "pushed_at": "2026-01-01"}
             return {"repositories": [{**repo, "full_name": "Luke/app"}, {**repo, "full_name": "Luke/Frozen"},
                                      {**repo, "full_name": "Luke/secret", "private": True},
                                      {**repo, "full_name": "Luke/forked", "fork": True}]}
+        if path == "repos/Luke/Luke":
+            if self.repo == "missing":
+                raise GitHubError("not found or no access (404): x")
+            return {"private": self.repo == "private"}
+        if path == "repos/Luke/Luke/readme" and self.readme is False:
+            raise GitHubError("not found or no access (404): x")
         if path == "repos/Luke/Luke/readme":
             text = "# Hi\n![b](https://localhost/badge/luke.svg)" if self.shared else "# Hi"
             text = self.readme if self.readme is not None else text
@@ -83,6 +92,7 @@ class AppTests(unittest.TestCase):
     def setUp(self):
         FakeGitHub.calls, FakeGitHub.broken, FakeGitHub.shared = [], False, True
         FakeGitHub.allowed, FakeGitHub.readme = {"metadata": "read"}, None
+        FakeGitHub.repo, FakeGitHub.selection = "ready", "all"
         os.environ["GITHUB_WEBHOOK_SECRET"] = "s3cret"
         web.service.cache_clear()
         web.recent.clear()
@@ -207,6 +217,60 @@ class AppTests(unittest.TestCase):
         cookie = done.headers["Set-Cookie"]
         for part in ("__Host-va=", "Secure", "HttpOnly", "Path=/", "SameSite=Lax"):
             self.assertIn(part, cookie)
+
+    def test_someone_without_a_readme_gets_one(self):
+        FakeGitHub.allowed, FakeGitHub.readme = {"metadata": "read", "single_file": "write"}, False
+        self.sign_in()
+
+        def me():
+            return self.http.get("/me", base_url="https://localhost").text
+
+        FakeGitHub.repo = "missing"
+        page = me()
+        self.assertIn("Create my repository", page)
+        self.assertIn("owner=Luke&amp;name=Luke&amp;visibility=public", page)
+        self.assertFalse(self.press("create")[1].called)
+        self.assertIn("have a profile repository yet", me())
+        FakeGitHub.repo = "private"
+        self.assertIn("repository is private", me())
+        self.assertFalse(self.press("create")[1].called)
+        FakeGitHub.repo, FakeGitHub.selection = "ready", "selected"  # the app wasn't let into that repository
+        page = me()
+        self.assertNotIn('value="create"', page)
+        self.assertIn("https://github.com/Luke/Luke/new/main?filename=README.md&amp;value=", page)
+        FakeGitHub.selection = "all"
+        page = me()
+        self.assertIn('value="create"', page)
+        self.assertIn('src="https://localhost/preview.svg"', page)  # nothing is public yet, so no real score
+        self.assertFalse(self.press("add")[1].called)
+        body = self.press("create")[1].call_args.args[2]
+        self.assertNotIn("sha", body)  # so GitHub refuses to replace a file that's already there
+        FakeGitHub.readme = base64.b64decode(body["content"]).decode()
+        page = me()
+        self.assertIn("Your profile README is live", page)
+        self.assertIn("Remove my badge", page)
+        self.assertIn('src="/readme/Luke"', page)
+        self.assertEqual(len(find_badges(FakeGitHub.readme, "Luke", "localhost")), 1)
+        gone = base64.b64decode(self.press("remove")[1].call_args.args[2]["content"]).decode()
+        self.assertEqual(gone, '<h1 align="center">Luke</h1>\n')
+
+    def test_readme_frame_is_locked_down_and_leaves_the_badge_out(self):
+        page = ('<h1>Hi</h1><p align="center"><a href="x"><img src="https://camo.githubusercontent.com/1" '
+                'data-canonical-src="https://localhost/badge/Luke.svg"></a></p><picture><source '
+                'media="(prefers-color-scheme: light)" srcset="a"><img src="b"></picture>')
+        with mock.patch("readme_page.rendered", return_value=page) as asked:
+            r = self.http.get("/readme/luke")
+            self.assertIn('<h1>Hi</h1><picture><img src="b"></picture>', r.text)
+            rules = r.headers["Content-Security-Policy"]
+            self.assertIn("default-src 'none'", rules)
+            self.assertNotIn("script", rules)
+            self.assertNotIn("allow-scripts", rules)
+            self.assertEqual(r.headers["X-Frame-Options"], "SAMEORIGIN")
+            asked.reset_mock()
+            FakeGitHub.shared = False
+            r = self.http.get("/readme/luke")
+            self.assertEqual((r.status_code, asked.called), (404, False))
+            self.assertEqual(self.http.get("/readme/stranger").text.replace("stranger", "luke"), r.text)
 
     def test_people_can_switch_account(self):
         env = {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}
@@ -431,7 +495,7 @@ class AppTests(unittest.TestCase):
             self.assertEqual(self.http.get("/health").status_code, 503)
 
     def test_every_page_loads(self):
-        for path in ("/", "/installed", "/privacy", "/terms", "/style.css"):
+        for path in ("/", "/get", "/installed", "/privacy", "/terms", "/style.css", "/art/top.svg", "/readme.css"):
             with self.http.get(path) as r:
                 self.assertEqual(r.status_code, 200, path)
 
