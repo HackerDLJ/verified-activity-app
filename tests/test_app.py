@@ -100,6 +100,15 @@ class AppTests(unittest.TestCase):
         self.assertIn("100/100 verified", r.text)
         self.assertIn("s-maxage=600,", r.headers["Cache-Control"])
 
+    def test_opening_a_badge_shows_a_page_that_reveals_nothing(self):
+        page, stranger = self.http.get("/badge/luke"), self.http.get("/badge/stranger")
+        self.assertEqual((page.status_code, page.mimetype), (200, "text/html"))
+        self.assertIn('src="/badge/luke.svg"', page.text)
+        self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)
+        self.assertEqual(FakeGitHub.calls, [])
+        self.assertEqual(self.http.get("/badge/luke.svg").mimetype, "image/svg+xml")
+        self.assertEqual(self.http.get("/badge/not..a..name").status_code, 404)
+
     def test_private_forked_and_excluded_repos_are_never_read(self):
         self.http.get("/badge/luke.svg")
         read = [path for path, _ in FakeGitHub.calls if str(path).startswith("repos/")]

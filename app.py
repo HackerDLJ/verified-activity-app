@@ -173,6 +173,16 @@ def badge(user: str):
     return response
 
 
+@app.get("/badge/<user>")
+def badge_page(user: str):
+    """Where vercel.json sends people who open the image itself. It looks nothing up, so it gives nothing away."""
+    if not USERNAME.fullmatch(user):
+        return missing(None)
+    response = app.make_response(render_template("badge.html", user=user))
+    response.headers["Cache-Control"] = BRIEF
+    return response
+
+
 @app.get("/report")
 def find_report():
     """Where the username form on the home page lands."""

@@ -5,6 +5,20 @@
       "maxDuration": 60
     }
   },
+  "redirects": [
+    {
+      "source": "/badge/:user([A-Za-z0-9-]+)\\.svg",
+      "has": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest",
+          "value": "document"
+        }
+      ],
+      "destination": "/badge/:user",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)\\.(js|css|png)",
