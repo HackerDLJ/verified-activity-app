@@ -94,7 +94,7 @@ td{padding:0;border:0}td:last-child{grid-column:1/-1;color:var(--soft);font-size
 html{scroll-padding:calc(var(--melt) + 16px) 0;--melt:clamp(48px,10vh,80px)}
 .melt{position:fixed;left:0;right:0;height:var(--melt);z-index:5;pointer-events:none;visibility:hidden}.melt div{position:absolute;inset:0}.melt-top{top:0}.melt-bottom{bottom:0}
 @media print{.melt,#field{display:none}}
-footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:30px 40px}
+footer .wrap{display:flex;flex-direction:column;align-items:flex-start;gap:30px 40px}
 .keys{--key:min(62px,(100vw - 88px)/5);list-style:none;display:flex;gap:2px;margin:0;padding:6px;border-radius:17px;background:linear-gradient(#090b0e,#0d1014);box-shadow:inset 0 3px 7px 1px #000,0 0 0 8px #252a31,0 0 0 8.6px #0c0f13,0 0 0 10.2px #434b56,0 22px 26px 4px rgba(0,0,0,.6),0 6px 10px 8px rgba(0,0,0,.35)}
 .board{padding:10px;border-radius:27px}
 .keys li{margin:0}.keys a{display:block;position:relative;border-radius:14px;-webkit-tap-highlight-color:transparent}
@@ -104,7 +104,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
 .keys a:focus-visible{outline:3px solid #79c0ff;outline-offset:-2px;z-index:1}
 @media (hover:hover){.keys a:hover:not(:active) .key{transform:scale(.97);filter:brightness(1.14)}}
 @media (prefers-reduced-motion:reduce){.key{transition:none}}
-@media (min-width:640px){footer .wrap{flex-wrap:nowrap}.board{flex:none}footer .wrap{text-wrap:balance}}
+@media (min-width:1121px) and (hover:hover){footer .wrap{flex-direction:row-reverse;align-items:center;justify-content:space-between;text-align:right;text-wrap:balance}footer nav{justify-content:flex-end}.board{flex:none}}
 @media (hover:none){.dock{--gap:min(26px,(100vw - 306px)/4);padding-left:14px;padding-right:14px}}
 @media (hover:none) and (max-width:374px){.dock{--gap:min(26px,(100vw - 276px)/4);--base:40px;--peak:40px}.dock .tip{font-size:11px;margin-left:-8px;margin-right:-8px}}
 @media (hover:none) and (max-width:340px){.dock .tip{font-size:10px}}
