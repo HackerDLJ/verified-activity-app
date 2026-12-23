@@ -87,7 +87,7 @@ def harden(response: Response) -> Response:
 @app.before_request
 def slow_down():
     """Limit how fast one address can look people up. Badges are left out, as GitHub's image proxy shares addresses."""
-    if request.endpoint not in ("report_page", "me", "share", "signin.login", "signin.callback"):
+    if request.endpoint not in ("report_page", "badge_page", "me", "share", "signin.login", "signin.callback"):
         return None
     now, address = time.monotonic(), request.headers.get("X-Real-IP", request.remote_addr or "")
     if len(visits) > 5000:
@@ -175,11 +175,17 @@ def badge(user: str):
 
 @app.get("/badge/<user>")
 def badge_page(user: str):
-    """Where vercel.json sends people who open the image itself. It looks nothing up, so it gives nothing away."""
+    """Where vercel.json sends people who open the image itself."""
     if not USERNAME.fullmatch(user):
         return missing(None)
-    response = app.make_response(render_template("badge.html", user=user))
-    response.headers["Cache-Control"] = BRIEF
+    if request.query_string:
+        return redirect(url_for("badge_page", user=user), 301)
+    try:
+        user, name = service().person(user, request.host)
+    except (GitHubError, NotInstalled, NotShared, KeyError, ValueError, OSError):
+        name = ""  # looks the same whatever the reason, so it doesn't tell who has installed the app
+    response = app.make_response(render_template("badge.html", user=user, name=name))
+    response.headers["Cache-Control"] = REPORT if name else BRIEF
     return response
 
 

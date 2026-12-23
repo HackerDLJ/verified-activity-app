@@ -117,6 +117,13 @@ class GitHubApp:
                 "edit_url": (readme or {}).get("html_url", "").replace("/blob/", "/edit/", 1),
                 "settings_url": f"https://github.com/settings/installations/{installation['id']}"}
 
+    def person(self, user: str, host: str) -> tuple[str, str]:
+        """The username as its owner writes it, and the name on their profile, once they share their badge."""
+        client, login = self._installation_client(user)
+        if not self._is_shared(client, login, host):
+            raise NotShared(login)
+        return login, (client.get(f"users/{login}").get("name") or "").strip()[:80]
+
     def share(self, user: str, host: str, add: bool) -> str:
         """Edit README.md in the owner's profile repository. The token can reach that file and nothing else."""
         app = self._app_client()

@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ user }}'s badge - Verified Activity{% endblock %}
+{% block title %}@{{ user }} - Verified Activity{% endblock %}
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
 <div class="opening"><img class="big" src="/badge/{{ user }}.svg" alt="Verified Activity badge for {{ user }}">
-<h1>{{ user }}</h1>
+{% if user|length <= 16 %}<div class="handle" role="heading" aria-level="1">{{ grid_word("@" + user, max_step=10) }}</div>
+{% else %}<h1>@{{ user }}</h1>{% endif %}
+{% if name %}<p class="name">{{ name }}</p>{% endif %}
 <p class="lead">This badge updates by itself. The report shows how the score was reached.</p>
 <div class="actions"><a class="button" href="/report/{{ user }}">See the full report</a><a href="/">Get your own badge</a></div></div>
 {% endblock %}

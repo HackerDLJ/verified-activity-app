@@ -5,6 +5,7 @@ import hmac
 import io
 import json
 import os
+import re
 import sys
 import time
 import unittest
@@ -24,7 +25,7 @@ from verified_activity.github import GitHubError  # noqa: E402
 import app as web  # noqa: E402
 from github_app import GitHubApp  # noqa: E402
 from profile_readme import CannotEdit, edit, find_badges, with_one_badge  # noqa: E402
-from squares import grid_word, squares  # noqa: E402
+from squares import FONT, grid_word, squares  # noqa: E402
 
 RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = RSA.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -63,6 +64,8 @@ class FakeGitHub:
             return {"repositories": [{**repo, "full_name": "Luke/app"}, {**repo, "full_name": "Luke/Frozen"},
                                      {**repo, "full_name": "Luke/secret", "private": True},
                                      {**repo, "full_name": "Luke/forked", "fork": True}]}
+        if path == "users/Luke":
+            return {"login": "Luke", "name": "Luke <b>J</b>"}
         if path == "repos/Luke/Luke/readme":
             text = "# Hi\n![b](https://localhost/badge/luke.svg)" if self.shared else "# Hi"
             text = self.readme if self.readme is not None else text
@@ -100,12 +103,19 @@ class AppTests(unittest.TestCase):
         self.assertIn("100/100 verified", r.text)
         self.assertIn("s-maxage=600,", r.headers["Cache-Control"])
 
-    def test_opening_a_badge_shows_a_page_that_reveals_nothing(self):
+    def test_opening_a_badge_shows_a_page(self):
+        shown = self.http.get("/badge/luke")
+        self.assertIn('aria-label="@Luke"', shown.text)
+        self.assertIn('<p class="name">Luke &lt;b&gt;J&lt;/b&gt;</p>', shown.text)
+        self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
+        self.assertIn("<h1>@" + "a" * 17, self.http.get("/badge/" + "a" * 17).text)
+        FakeGitHub.shared = False
         page, stranger = self.http.get("/badge/luke"), self.http.get("/badge/stranger")
         self.assertEqual((page.status_code, page.mimetype), (200, "text/html"))
         self.assertIn('src="/badge/luke.svg"', page.text)
-        self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)
-        self.assertEqual(FakeGitHub.calls, [])
+        self.assertNotIn('class="name"', page.text)
+        plain = [re.sub(r'<div class="word".*?</div>', "", p.text, flags=re.S) for p in (page, stranger)]
+        self.assertEqual(plain[1].replace("stranger", "luke"), plain[0])
         self.assertEqual(self.http.get("/badge/luke.svg").mimetype, "image/svg+xml")
         self.assertEqual(self.http.get("/badge/not..a..name").status_code, 404)
 
@@ -392,6 +402,8 @@ class AppTests(unittest.TestCase):
     def test_squares_draw_every_score(self):
         for score in range(101):
             ET.fromstring(squares(str(score), "red"))
+        letters = "@-123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+        self.assertEqual(len({FONT[ch] for ch in letters}), len(letters))
         self.assertEqual(squares("1").count('class="on"'), 10)
         rows = grid_word("CONNECTED").split('data-rows="')[1].split('"')[0].split(",")
         self.assertEqual((len(rows), len({len(row) for row in rows})), (7, 1))
