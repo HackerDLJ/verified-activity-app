@@ -35,3 +35,19 @@ th{color:var(--soft);font-weight:500;font-size:15px}td:first-child{font-weight:6
 .note{color:var(--soft);font-size:15px}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px;padding:26px 0 44px}
 footer nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:12px}
+.opening{min-height:calc(100svh - 160px);display:flex;flex-direction:column;justify-content:center;padding-bottom:40px}
+.opening{align-items:center;text-align:center}
+.word{width:100%;height:126px;margin-bottom:52px}
+.opening .lead{max-width:52ch}.opening .first{max-width:56ch}
+.opening .lookup{width:100%;max-width:480px;text-align:left}
+#field{position:absolute;inset:0 0 auto;width:100%;height:100svh;z-index:-1;pointer-events:none;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+body{position:relative}
+.lookup{margin:14px 0 22px}
+.lookup .row{display:flex;gap:12px;max-width:520px}
+.lookup input{flex:1;min-width:0;max-width:none;margin:0;background:var(--panel);padding:13px 16px}
+.lookup .button{font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.problem{color:#ff7b72;margin:10px 0 0}
+.first{color:var(--soft)}
+.next{border-top:1px solid var(--line);margin-top:48px}.next h2{margin-top:36px}.next .actions{margin:20px 0 0}
+@media (max-width:480px){.lookup .row{flex-direction:column}}
+#field~main .squares rect:not(.on){opacity:0}

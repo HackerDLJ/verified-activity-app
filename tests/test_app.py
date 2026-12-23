@@ -127,6 +127,16 @@ class AppTests(unittest.TestCase):
         blank = "sha256=" + hmac.new(b"", body, hashlib.sha256).hexdigest()
         self.assertEqual(self.http.post("/webhook", data=body, headers={"X-Hub-Signature-256": blank}).status_code, 401)
 
+    def test_username_form(self):
+        self.assertIn('name="user"', self.http.get("/").text)
+        for typed in ("luke", " @luke "):
+            r = self.http.get("/report", query_string={"user": typed})
+            self.assertEqual((r.status_code, r.location), (302, "/report/luke"))
+        for typed in ("", "not a name", "//evil.example", "<script>x"):
+            r = self.http.get("/report", query_string={"user": typed})
+            self.assertEqual(r.status_code, 400, typed)
+            self.assertNotIn("<script>x", r.text)
+
     def test_squares_draw_every_score(self):
         for score in range(101):
             ET.fromstring(squares(str(score), "red"))

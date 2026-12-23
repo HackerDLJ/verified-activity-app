@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ user }} - Verified Activity{% endblock %}
+{% block field %}<canvas id="field" aria-hidden="true"></canvas><script src="/field.js" defer></script>{% endblock %}
 {% block body %}
 {% if state == "ok" %}
 <h1>{{ user }}</h1>
@@ -15,8 +16,15 @@
 <p class="note">This is a signal, not proof. Imported repositories and heavy rebasing can lower a score, and a careful forger can pass.</p>
 {% elif state == "unavailable" %}
 <h1>We couldn't check this right now</h1><p class="lead">GitHub didn't answer as expected. Try again in a minute.</p>
+{% elif state == "not found" %}
+<h1>That isn't a GitHub username</h1><p class="lead">Check the spelling and try again.</p>
+{% include "_lookup.html" %}
 {% else %}
-<h1>No report here</h1><p class="lead">This account hasn't installed Verified Activity. Only people who install it are checked.</p>
-{% if install_url %}<div class="actions"><a class="button" href="{{ install_url }}">Install on GitHub</a></div>{% endif %}
+<h1>No report for {{ user }} yet</h1><p class="lead">This account hasn't installed Verified Activity. Only people who install it are checked.</p>
+{% if install_url %}<div class="actions"><a class="button" href="{{ install_url }}">This is me, install it</a><a href="/">Look up another name</a></div>{% endif %}
+{% endif %}
+{% if state == "ok" %}
+<section class="next"><h2>Want your own?</h2><p>Install Verified Activity to get a report and a badge for your profile.</p>
+<div class="actions">{% if install_url %}<a class="button" href="{{ install_url }}">Install on GitHub</a>{% endif %}<a href="/">Look up another name</a></div></section>
 {% endif %}
 {% endblock %}

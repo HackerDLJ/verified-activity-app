@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% block field %}<canvas id="field" aria-hidden="true"></canvas><script src="/field.js" defer></script>{% endblock %}
 {% block body %}
+<div class="opening">
+<div class="word" data-word="VERIFIED"></div>
 <h1>See what is behind your green squares</h1>
-<p class="lead">Verified Activity checks whether your own commit history looks natural and gives you a badge for your profile. Install it once. There's no workflow file to add.</p>
-<div class="actions">
-{% if install_url %}<a class="button" href="{{ install_url }}">Install on GitHub</a>{% else %}<strong>Coming soon</strong>{% endif %}
-<span class="note">Free. Read-only. Never reads your code.</span>
+<p class="lead">Verified Activity checks whether your own commit history looks natural and gives you a badge for your profile.</p>
+{% include "_lookup.html" %}
+{% if install_url %}<p class="first">First time here? <a href="{{ install_url }}">Install it on GitHub</a>, then look up your name. It's free, only needs read&#8209;only access, and never reads your code.</p>{% endif %}
 </div>
-<img class="banner" src="/banner.png" width="1280" height="640" alt="A score of 100 out of 100, with checks for commit timing, impossible dates, daily rhythm and message variety">
 
 <h2>Connect</h2>
 <ol>

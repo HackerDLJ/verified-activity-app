@@ -9,7 +9,7 @@ import os
 import re
 from functools import lru_cache
 
-from flask import Flask, Response, render_template, request
+from flask import Flask, Response, redirect, render_template, request, url_for
 from verified_activity.analysis import Report
 from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
@@ -73,6 +73,15 @@ def badge(user: str):
     response.headers["Cache-Control"] = FRESH if state == "ok" else BRIEF
     response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
     return response
+
+
+@app.get("/report")
+def find_report():
+    """Where the username form on the home page lands."""
+    user = request.args.get("user", "").strip().removeprefix("@")
+    if not USERNAME.fullmatch(user):
+        return render_template("home.html", entered=user[:60], problem="That doesn't look like a GitHub username."), 400
+    return redirect(url_for("report_page", user=user))
 
 
 @app.get("/report/<user>")

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Installed - Verified Activity{% endblock %}
+{% block field %}<canvas id="field" aria-hidden="true"></canvas><script src="/field.js" defer></script>{% endblock %}
 {% block body %}
 <div class="hero">{{ squares("CONNECTED", label="Connected") }}</div>
 <h1>Now show your badge</h1>
