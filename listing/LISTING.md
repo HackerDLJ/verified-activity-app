@@ -36,6 +36,6 @@ The score is a signal, not proof, and it isn't a GitHub certification.
 
 **URLs**: support `https://github.com/HackerDLJ/verified-activity-app/issues`, privacy `https://verified-activity-app.vercel.app/privacy`, documentation `https://github.com/HackerDLJ/verified-activity-app#readme`, status `https://verified-activity-app.vercel.app/health`
 
-**Images:** logo `public/logo.png`, feature card `listing/feature-card.png`
+**Images:** logo `listing/logo.png` (badge background `0d1117`, light text), feature card `listing/feature-card.png`
 
 **Screenshots:** `listing/screenshot-1-report.png`, `listing/screenshot-2-home.png`, `listing/screenshot-3-share.png`
