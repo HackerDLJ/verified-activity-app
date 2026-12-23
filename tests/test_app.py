@@ -175,6 +175,7 @@ class AppTests(unittest.TestCase):
         r = self.http.get("/me", base_url="https://localhost")
         self.assertIn("Score: 100 out of 100", r.text)
         self.assertIn("Only you can see this", r.text)
+        self.assertNotIn("See my badge page", r.text)  # there's no page to see until it's shared
         self.assertEqual(r.headers["Cache-Control"], "private, no-store")
         self.assertEqual(self.http.get("/report/luke", base_url="https://localhost").status_code, 404)
         self.http.post("/logout", base_url="https://localhost")
@@ -331,6 +332,7 @@ class AppTests(unittest.TestCase):
             page = self.http.get("/me", base_url="https://localhost").text
             self.assertIn("now public", page)
             self.assertIn("Remove my badge", page)
+            self.assertIn('href="/badge/Luke">See my badge page', page)
             self.assertFalse(self.press("add")[1].called)  # pressing twice changes nothing
             body = self.press("remove")[1].call_args.args[2]
             self.assertEqual(base64.b64decode(body["content"]).decode().strip(), original.strip())

@@ -17,6 +17,13 @@
   };
   if (input) { input.addEventListener('input', fill); fill(); }   // fill again in case the browser restored the name
   document.getElementById('copy').addEventListener('click', copy);
+  const page = document.getElementById('copy-page');
+  page?.addEventListener('click', async () => {
+    const before = page.textContent;
+    try { await navigator.clipboard.writeText(page.dataset.link); page.textContent = 'Copied'; }
+    catch { page.textContent = page.dataset.link; return; }   // copying was blocked, so show it instead
+    setTimeout(() => { page.textContent = before; }, 2000);
+  });
   // Someone went to GitHub to finish a step. When they come back, see whether it's done.
   if (document.querySelector('[data-recheck]')) {
     let left = false;

@@ -12,6 +12,7 @@
 <div class="hero">{{ grid_word(report.score|string, tone, "Score: %d out of 100"|format(report.score), 24, 110) }}<span class="of" aria-hidden="true">/ 100</span></div>
 <p class="lead">{{ report.verdict|capitalize }}, from {{ report.commits }} commits in {{ report.repos }} public {{ "repository" if report.repos == 1 else "repositories" }}.</p>
 {% else %}<p class="lead">There isn't enough data for a score yet.</p>{% endif %}
+{% if owner and shared %}<div class="actions mypage"><a class="button" href="/badge/{{ user }}">See my badge page</a><button class="plain" id="copy-page" type="button" data-link="{{ base }}/badge/{{ user }}">Copy its link</button></div>{% endif %}
 <div class="table"><table>
 <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead>
 <tbody>{% for c in report.checks %}<tr><td>{{ c.name }}</td><td class="{{ c.status }}">{{ c.status|capitalize }}</td><td>{{ c.detail }}</td></tr>{% endfor %}</tbody>
@@ -63,7 +64,7 @@
 <pre><code id="snippet">[![Verified Activity]({{ base }}/badge/{{ user }}.svg)]({{ base }}/report/{{ user }})</code></pre>
 <button class="button" id="copy" type="button">Copy badge line</button></details>
 <p class="note" role="status" id="status"></p>
-<script src="/badge.js?v=7" defer></script></section>
+<script src="/badge.js?v=8" defer></script></section>
 {% if shared %}{% include "_readme.html" %}{% endif %}
 {% endif %}
 {% endblock %}
