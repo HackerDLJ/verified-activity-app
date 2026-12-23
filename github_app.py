@@ -1,4 +1,4 @@
-"""GitHub App authentication and data access. Read-only and stateless."""
+"""GitHub App authentication and data access. Stateless, and read-only apart from the badge button."""
 
 from __future__ import annotations
 
