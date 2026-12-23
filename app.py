@@ -47,7 +47,7 @@ BRIEF = "public, max-age=0, s-maxage=60"
 WAIT = "public, max-age=0, s-maxage=5"
 PRIVATE = "private, no-store"
 HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                                "style-src-attr 'unsafe-inline'; img-src 'self'; frame-src 'self'; form-action 'self'; "
                                "base-uri 'none'; frame-ancestors 'none'",
     "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",

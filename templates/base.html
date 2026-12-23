@@ -25,9 +25,9 @@
 <footer><div class="wrap">
 <div><nav aria-label="Footer">{% for path, title in (("/privacy", "Privacy"), ("/terms", "Terms"), ("/support", "Support")) %}<a href="{{ path }}"{% if request.path == path %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}<a href="https://github.com/HackerDLJ/verified-activity-app">Source code</a></nav>
 An independent project by HackerDLJ. Not made or endorsed by GitHub.</div>
-<div class="board"><ul class="keys" aria-label="HackerDLJ elsewhere">{% for title, link, icon in social %}<li><a href="{{ link }}"{% if link.startswith("https") %} target="_blank" rel="noopener"{% endif %}><span class="key"><img src="/art/key-{{ icon }}.webp?v=1" alt="{{ title }}"></span></a></li>{% endfor %}</ul></div>
+<div class="board"><ul class="keys" aria-label="HackerDLJ elsewhere">{% for title, link, icon in social %}<li><a href="{{ link }}" target="_blank" rel="noopener"><span class="key"><img src="/art/key-{{ icon }}.webp?v=1" alt="{{ title }}"></span></a></li>{% endfor %}</ul></div>
 </div></footer>
 <script src="/blur.js?v=1" defer></script>
-<script src="/keys.js?v=1" defer></script>
+<script src="/keys.js?v=2" defer></script>
 </body>
 </html>

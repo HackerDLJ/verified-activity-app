@@ -562,11 +562,13 @@ class AppTests(unittest.TestCase):
         for path in ("/", "/get", "/badge/luke", "/privacy", "/terms", "/support", "/installed", "/nowhere"):
             page = self.http.get(path).text
             self.assertEqual(page.count('class="key"'), 5, path)
-            self.assertIn('<a href="mailto:dljmusicproductions@gmail.com"><span class="key">', page, path)
+            self.assertEqual(page.count('target="_blank" rel="noopener"><span class="key">'), 5, path)
+            self.assertIn('<a href="mailto:dljmusicproductions@gmail.com" target="_blank"', page, path)
 
     def test_every_page_loads(self):
         for path in ("/", "/get", "/installed", "/privacy", "/terms", "/support", "/style.css",
-                     "/art/top.svg", "/art/key.webp", "/art/key-email.webp", "/keys.js", "/readme.css", "/robots.txt",
+                     "/art/top.svg", "/art/key.webp", "/art/key-email.webp", "/keys.js",
+                     "/art/keys.wav", "/readme.css", "/robots.txt",
                      "/favicon.ico", "/.well-known/security.txt"):
             with self.http.get(path) as r:
                 self.assertEqual(r.status_code, 200, path)
