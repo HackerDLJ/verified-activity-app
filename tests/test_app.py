@@ -558,6 +558,12 @@ class AppTests(unittest.TestCase):
                      "www.youtube.com/@dljcodes"):
             self.assertIn(f'href="https://{link}" target="_blank" rel="noopener me"', page)
 
+    def test_the_keyboard_is_on_every_page(self):
+        for path in ("/", "/get", "/badge/luke", "/privacy", "/terms", "/support", "/installed", "/nowhere"):
+            page = self.http.get(path).text
+            self.assertEqual(page.count('class="key"'), 5, path)
+            self.assertIn('<a href="mailto:dljmusicproductions@gmail.com"><span class="key">', page, path)
+
     def test_every_page_loads(self):
         for path in ("/", "/get", "/installed", "/privacy", "/terms", "/support", "/style.css",
                      "/art/top.svg", "/readme.css", "/robots.txt",

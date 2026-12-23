@@ -15,7 +15,7 @@
 <link rel="icon" href="/logo.png" type="image/png">
 {% if not request.path in ("/", "/get", "/privacy", "/terms", "/support") and not found %}<meta name="robots" content="noindex">
 {% endif %}
-<link rel="stylesheet" href="/style.css?v=26">
+<link rel="stylesheet" href="/style.css?v=27">
 </head>
 <body>
 {% block field %}<canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=7" defer></script>{% endblock %}
@@ -25,7 +25,7 @@
 <footer><div class="wrap">
 <div><nav aria-label="Footer">{% for path, title in (("/privacy", "Privacy"), ("/terms", "Terms"), ("/support", "Support")) %}<a href="{{ path }}"{% if request.path == path %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}<a href="https://github.com/HackerDLJ/verified-activity-app">Source code</a></nav>
 An independent project by HackerDLJ. Not made or endorsed by GitHub.</div>
-<div class="board"><ul class="keys" aria-label="HackerDLJ elsewhere">{% for title, link, icon in social %}<li><a href="{{ link }}" target="_blank" rel="noopener"><span class="key"><img src="/art/{{ icon }}.svg" alt=""></span><span class="name">{{ title }}</span></a></li>{% endfor %}</ul></div>
+<div class="board"><ul class="keys" aria-label="HackerDLJ elsewhere">{% for title, link, icon in social %}<li><a href="{{ link }}"{% if link.startswith("https") %} target="_blank" rel="noopener"{% endif %}><span class="key"><img src="/art/{{ icon }}.svg" alt="{{ title }}"></span></a></li>{% endfor %}</ul></div>
 </div></footer>
 <script src="/blur.js?v=1" defer></script>
 </body>
