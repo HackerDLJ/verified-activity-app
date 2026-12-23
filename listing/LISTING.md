@@ -37,4 +37,4 @@ The score is a signal, not proof, and it isn't a GitHub certification.
 
 **Images:** logo `public/logo.png`, feature card `listing/feature-card.png`
 
-**Screenshots:** `listing/screenshot-1-report.png`, `listing/screenshot-2-home.png`, `listing/screenshot-3-connected.png`
+**Screenshots:** `listing/screenshot-1-report.png`, `listing/screenshot-2-home.png`, `listing/screenshot-3-share.png`
