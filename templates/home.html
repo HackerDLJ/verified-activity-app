@@ -18,12 +18,12 @@
 {% if can_sign_in %}<li>Sign in with GitHub.</li>
 {% endif %}<li>Install the app and choose which repositories count towards your score.</li>
 <li>{{ "See your private report." if can_sign_in else "Copy the badge line it gives you." }}</li>
-<li>{{ "Want to share it? Press one button to put the badge on your profile." if can_sign_in else "Paste it into your profile README. That makes your report public." }}</li>
+<li>{{ "Want to share it? One button puts the badge on your profile. No profile README yet? We'll write your first one." if can_sign_in else "Paste it into your profile README. That makes your report public." }}</li>
 </ol>
 
 <h2 id="how">How it works</h2>
 <p>A contribution graph can be filled with back-dated commits, so green squares say little by themselves. Verified Activity looks at commit dates, patterns, messages and signatures in your public repositories, then scores them from 0 to 100.</p>
-<p>Every badge has a report that explains each check. Results refresh about every hour.</p>
+<p>Every badge has a report that explains each check. Both update by themselves.</p>
 
 <h2>What the score means</h2>
 <p>It's a signal, not proof. The checks are hand-picked rules, honest histories can score low, and a careful forger can pass. Only accounts that install the app are checked, so nobody else can run it on you.</p>

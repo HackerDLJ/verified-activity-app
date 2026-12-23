@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /me
+Disallow: /login
+Disallow: /readme/
+Disallow: /live/
+Allow: /

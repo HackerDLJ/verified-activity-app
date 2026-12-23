@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Verified Activity{% endblock %}</title>
 <meta name="description" content="A badge that shows what is behind your green squares. Install once, no workflow file needed.">
-<meta property="og:title" content="Verified Activity">
+<meta property="og:site_name" content="Verified Activity">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{% block share %}See what is behind your green squares{% endblock %}">
+<meta property="og:description" content="{% block about %}Get a score out of 100 for your own commit history, and an animated badge for your GitHub profile.{% endblock %}">
 <meta property="og:image" content="{{ base }}/banner.png">
-<link rel="icon" href="/logo.png">
+<meta property="og:image:alt" content="Verified Activity: a score out of 100 with the checks behind it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/logo.png" type="image/png">
+{% if not request.path in ("/", "/get", "/privacy", "/terms", "/support") and not found %}<meta name="robots" content="noindex">
+{% endif %}
 <link rel="stylesheet" href="/style.css?v=20">
 </head>
 <body>

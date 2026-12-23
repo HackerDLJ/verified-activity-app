@@ -150,7 +150,7 @@ class AppTests(unittest.TestCase):
         FakeGitHub.shared = False
         page, badge = self.http.get("/report/luke"), self.http.get("/badge/luke.svg")
         self.assertEqual(page.status_code, 404)
-        self.assertNotIn("100", page.text)
+        self.assertNotIn("100", page.text.split("<main>")[1])
         self.assertIn('aria-label="verified activity: private"', badge.text)
         self.assertNotIn("/100", badge.text)
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
@@ -544,9 +544,18 @@ class AppTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {**ready, "GITHUB_PRIVATE_KEY": "AAAA"}):
             self.assertEqual(self.http.get("/health").status_code, 503)
 
+    def test_shared_links_say_whose_badge_it_is(self):
+        page = self.http.get("/badge/luke").text
+        self.assertIn('property="og:title" content="@Luke&#39;s Verified Activity badge"'.replace("&#39;", "'"), page)
+        self.assertNotIn("noindex", page)
+        self.assertNotIn("noindex", self.http.get("/").text)
+        for path in ("/badge/stranger", "/report/luke", "/nowhere"):
+            self.assertIn('content="noindex"', self.http.get(path).text, path)
+
     def test_every_page_loads(self):
         for path in ("/", "/get", "/installed", "/privacy", "/terms", "/support", "/style.css",
-                     "/art/top.svg", "/readme.css"):
+                     "/art/top.svg", "/readme.css", "/robots.txt",
+                     "/favicon.ico", "/.well-known/security.txt"):
             with self.http.get(path) as r:
                 self.assertEqual(r.status_code, 200, path)
 

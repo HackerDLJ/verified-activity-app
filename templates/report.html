@@ -11,7 +11,7 @@
 {% set tone = "green" if report.score >= 80 else "amber" if report.score >= 55 else "red" %}
 <div class="hero">{{ grid_word(report.score|string, tone, "Score: %d out of 100"|format(report.score), 24, 110) }}<span class="of" aria-hidden="true">/ 100</span></div>
 <p class="lead">{{ report.verdict|capitalize }}, from {{ report.commits }} commits in {{ report.repos }} public {{ "repository" if report.repos == 1 else "repositories" }}.</p>
-{% else %}<p class="lead">There isn't enough data for a score yet.</p>{% endif %}
+{% else %}<p class="lead">There isn't enough data for a score yet. It takes at least 20 of your own commits in public repositories.</p>{% if owner and settings_url %}<p>Is something missing? <a href="{{ settings_url }}">Choose which repositories the app can see</a>.</p>{% endif %}{% endif %}
 {% if owner and shared %}<div class="actions mypage"><a class="button" href="/badge/{{ user }}">See my badge page</a><button class="plain" id="copy-page" type="button" data-link="{{ base }}/badge/{{ user }}">Copy its link</button></div>{% endif %}
 <div class="table"><table>
 <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead>

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if found %}@{{ user }}{% else %}Get your badge{% endif %} - Verified Activity{% endblock %}
+{% block share %}{% if found %}@{{ user }}'s Verified Activity badge{% else %}Your green squares deserve a badge like this{% endif %}{% endblock %}
+{% block about %}{% if found %}See what's behind @{{ user }}'s green squares.{% else %}Install the app, get your score out of 100, and light up your profile with one button.{% endif %}{% endblock %}
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
 {% if found %}<div class="opening"><h1 class="handle" style="--letters:{{ user|length + 1 }}"><span>@</span>{{ user }}</h1>
