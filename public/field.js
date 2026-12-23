@@ -59,11 +59,12 @@
       else if (!nearWord(c, r) && Math.random() < chance(c) * .22) cell(c, r, pick(DIM));
     }
   }
-  let born = 0;
+  let born = 0, lit = false;
   function tick(now) {
     frame = requestAnimationFrame(tick);
     born ||= now;
-    if (word && now - born < 2200) {      // the word lights up from left to right
+    if (word && !lit) {                   // the word lights up from left to right
+      lit = now - born > 2000;            // always draws the finished word once, however slow the frames
       for (let r = 0; r < 7; r++) for (let c = 0; c < rows[0].length; c++) if (rows[r][c] === '1') {
         const t = Math.min(1, Math.max(0, (now - born - c * 26) / 420));
         if (t) cell(wordCol + c, wordRow + r, shade(wordCol + c, wordRow + r), t);
@@ -82,8 +83,9 @@
   function start() {
     cancelAnimationFrame(frame); frame = 0; layout();
     if (still.matches) return settle();
-    born = 0; last = performance.now();
-    if (!document.hidden) frame = requestAnimationFrame(tick);
+    born = 0; lit = false; last = performance.now();
+    if (document.hidden) settle();        // opened in a background tab
+    else frame = requestAnimationFrame(tick);
   }
   addEventListener('pointermove', e => {
     if (!frame || e.pointerType === 'touch') return;
@@ -94,7 +96,7 @@
   }, {passive: true});
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(frame); frame = 0;
-    if (!document.hidden && !still.matches) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    if (!document.hidden && !still.matches) born ? (last = performance.now(), frame = requestAnimationFrame(tick)) : start();
   });
   let width = 0, timer;
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (innerWidth !== width) { width = innerWidth; start(); } }, 150); });
