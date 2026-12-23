@@ -24,7 +24,7 @@ TALL, TOP = 98, 18                       # the whole picture, and where the keys
 # On white, the tray is pale so that the hairline some screens leave between two pictures can't be seen.
 THEMES = {"dark": (GRAPHITE, GREEN, "#59626e", "#363d46", "#0c0f13", "#2b3138", "#20252b", "#0a0c0f", .95),
           "light": (WHITE, DEEP, "#ffffff", "#8d99a6", "#9ba6b1", "#f3f5f7", "#d3dae1", "#a9b4bf", .42)}
-TURN = 7                                 # seconds for one round of presses
+TURN = 4                                 # seconds for one round of presses
 
 
 def uri(picture, **options):
@@ -49,7 +49,7 @@ def board(wide, line, tray):
 def draw(i, icon, cap, wide, rim, foot, line, frame, base, tray, dim):
     left = 0 if i == 0 else SIDE - GAP / 2 + i * (KEY + GAP)
     right = wide if i == len(KEYS) - 1 else SIDE - GAP / 2 + (i + 1) * (KEY + GAP)
-    x, start = SIDE + i * (KEY + GAP), .6 + i * .3
+    x, start = SIDE + i * (KEY + GAP), .3 + i * .3
     at = [round(100 * (start + t) / TURN, 2) for t in (0, .05, .12, .24, .34)]
     side = (ICON + 2 * ROOM) * KEY / 62
     inset = (KEY - side) / 2
