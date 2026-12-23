@@ -55,6 +55,7 @@ last_good: dict[tuple[str, str], tuple[float, Report]] = {}  # keeps a badge up 
 SAID = {
     "added": "Your badge is on your profile. Your score and report are now public.",
     "created": "Your profile README is live, with your badge in it. Your score and report are now public.",
+    "has readme": "You already have a profile README, so we left it exactly as it is.",
     "missing": "You don't have a profile repository yet. Create it first, then come back here.",
     "private": "Your profile repository is private. Make it public on GitHub, then try again.",
     "switched": "Done. Your profile now shows one live badge, in the same place. Your score and report are public.",

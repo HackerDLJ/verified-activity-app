@@ -254,6 +254,20 @@ class AppTests(unittest.TestCase):
         gone = base64.b64decode(self.press("remove")[1].call_args.args[2]["content"]).decode()
         self.assertEqual(gone, '<h1 align="center">Luke</h1>\n')
 
+    def test_an_existing_readme_is_never_replaced(self):
+        FakeGitHub.allowed = {"metadata": "read", "single_file": "write"}
+        self.sign_in()
+        for mine in ("# My own README\n", "", self.ACTION):
+            FakeGitHub.readme = mine
+            page = self.http.get("/me", base_url="https://localhost").text
+            self.assertNotIn("Create my README", page)
+            self.assertNotIn('value="create"', page)
+            self.assertFalse(self.press("create")[1].called)  # even if someone sends the request by hand
+            self.assertIn("left it exactly as it is", self.http.get("/me", base_url="https://localhost").text)
+        FakeGitHub.readme = "# My own README\n"
+        kept = base64.b64decode(self.press("add")[1].call_args.args[2]["content"]).decode()
+        self.assertTrue(kept.startswith("# My own README\n"))  # the badge goes underneath, nothing else changes
+
     def test_readme_frame_is_locked_down_and_leaves_the_badge_out(self):
         page = ('<h1>Hi</h1><p align="center"><a href="x"><img src="https://camo.githubusercontent.com/1" '
                 'data-canonical-src="https://localhost/badge/Luke.svg"></a></p><picture><source '

@@ -180,6 +180,8 @@ class GitHubApp:
             if (repo := self._profile_repo(self._client(token), login)) != "ready":
                 raise CannotEdit(repo)
             return profile_readme.create(token, login, host)
+        if do == "create":
+            raise CannotEdit("has readme")  # only ever for people who have none
         return profile_readme.edit(token, login, host, readme, do != "remove")
 
     def check(self, user: str, public_host: str | None = None) -> tuple[str, Report]:
