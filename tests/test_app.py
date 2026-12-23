@@ -22,6 +22,7 @@ from verified_activity.github import GitHubError  # noqa: E402
 
 import app as web  # noqa: E402
 from github_app import GitHubApp  # noqa: E402
+from profile_readme import CannotEdit, edit  # noqa: E402
 from squares import grid_word, squares  # noqa: E402
 
 RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -34,6 +35,8 @@ class FakeGitHub:
     calls: list = []
     broken = False
     shared = True
+    allowed: dict = {"metadata": "read"}
+    readme = None
 
     def __init__(self, token):
         self.token = token
@@ -53,7 +56,7 @@ class FakeGitHub:
                 return {"id": 2, "suspended_at": "2026-01-01T00:00:00Z", "account": {"login": "gone"}}
             if "/luke/" not in path.lower():
                 raise GitHubError("not found or no access (404): x")
-            return {"id": 1, "suspended_at": None, "account": {"login": "Luke"}}
+            return {"id": 1, "suspended_at": None, "account": {"login": "Luke"}, "permissions": self.allowed}
         if path.startswith("installation/repositories"):
             repo = {"private": False, "fork": False, "pushed_at": "2026-01-01"}
             return {"repositories": [{**repo, "full_name": "Luke/app"}, {**repo, "full_name": "Luke/Frozen"},
@@ -61,7 +64,10 @@ class FakeGitHub:
                                      {**repo, "full_name": "Luke/forked", "fork": True}]}
         if path == "repos/Luke/Luke/readme":
             text = "# Hi\n![b](https://localhost/badge/luke.svg)" if self.shared else "# Hi"
-            return {"content": base64.encodebytes(text.encode()).decode()}
+            text = self.readme if self.readme is not None else text
+            return {"path": "README.md", "encoding": "base64", "size": len(text), "sha": "abc",
+                    "html_url": "https://github.com/Luke/Luke/blob/main/README.md",
+                    "content": base64.encodebytes(text.encode()).decode()}
         if self.broken:
             raise GitHubError("GitHub returned HTTP 403")
         out = []
@@ -75,6 +81,7 @@ class FakeGitHub:
 class AppTests(unittest.TestCase):
     def setUp(self):
         FakeGitHub.calls, FakeGitHub.broken, FakeGitHub.shared = [], False, True
+        FakeGitHub.allowed, FakeGitHub.readme = {"metadata": "read"}, None
         os.environ["GITHUB_WEBHOOK_SECRET"] = "s3cret"
         web.service.cache_clear()
         web.recent.clear()
@@ -180,6 +187,59 @@ class AppTests(unittest.TestCase):
         cookie = done.headers["Set-Cookie"]
         for part in ("__Host-va=", "Secure", "HttpOnly", "Path=/", "SameSite=Lax"):
             self.assertIn(part, cookie)
+
+    def sign_in(self):
+        with self.http.session_transaction(base_url="https://localhost") as s:
+            s["user"], s["form"] = "Luke", "form-token"
+
+    def press(self, do, form="form-token"):
+        with mock.patch("profile_readme.put") as put:
+            r = self.http.post("/share", data={"do": do, "form": form}, base_url="https://localhost")
+        return r, put
+
+    def test_one_button_adds_and_removes_the_badge(self):
+        FakeGitHub.allowed = {"metadata": "read", "single_file": "write"}
+        for original in ("# Hi\n\nBadges: none\n", "# Hi", "# Hi\r\n", ""):
+            FakeGitHub.readme = original
+            self.sign_in()
+            self.assertIn("Add badge to my profile", self.http.get("/me", base_url="https://localhost").text)
+            r, put = self.press("add")
+            self.assertEqual((r.status_code, r.location), (303, "/me"))
+            token, url, body = put.call_args.args
+            self.assertEqual(url, "https://api.github.com/repos/Luke/Luke/contents/README.md")
+            self.assertEqual(body["sha"], "abc")
+            FakeGitHub.readme = base64.b64decode(body["content"]).decode()
+            self.assertTrue(FakeGitHub.readme.startswith(original))
+            self.assertIn("//localhost/badge/Luke.svg", FakeGitHub.readme)
+            page = self.http.get("/me", base_url="https://localhost").text
+            self.assertIn("now public", page)
+            self.assertIn("Remove my badge", page)
+            self.assertFalse(self.press("add")[1].called)  # pressing twice changes nothing
+            body = self.press("remove")[1].call_args.args[2]
+            self.assertEqual(base64.b64decode(body["content"]).decode().strip(), original.strip())
+        asked = [b for u, b in FakeGitHub.calls if "access_tokens" in str(u) and "repositories" in b]
+        self.assertEqual(asked[0], {"repositories": ["Luke"],
+                                    "permissions": {"metadata": "read", "single_file": "write"}})
+
+    def test_readme_is_left_alone_when_unsure(self):
+        self.assertEqual(self.press("add")[0].status_code, 403)  # signed out
+        self.sign_in()
+        r, put = self.press("add", form="wrong")
+        self.assertEqual((r.status_code, put.called), (403, False))
+        put = self.press("remove")[1]  # pasted by hand, without our markers
+        self.assertFalse(put.called)
+        self.assertIn("left it alone", self.http.get("/me", base_url="https://localhost").text)
+        huge = {"path": "README.md", "encoding": "none", "content": "", "size": 2_000_000, "sha": "x"}
+        with mock.patch("profile_readme.put") as put, self.assertRaises(CannotEdit):
+            edit("t", "Luke", "localhost", huge, True)
+        put.assert_not_called()
+
+    def test_without_write_permission_the_page_offers_copy_and_open(self):
+        FakeGitHub.shared = False
+        self.sign_in()
+        page = self.http.get("/me", base_url="https://localhost").text
+        self.assertIn('data-edit="https://github.com/Luke/Luke/edit/main/README.md"', page)
+        self.assertNotIn('action="/share"', page)
 
     def test_pages_refuse_inline_scripts(self):
         for path in ("/", "/installed", "/report/luke", "/report/stranger", "/privacy", "/nowhere"):

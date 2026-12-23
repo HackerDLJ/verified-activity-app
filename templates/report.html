@@ -3,7 +3,8 @@
 {% block field %}{% include "_field.html" %}{% endblock %}
 {% block body %}
 {% if state == "ok" %}
-{% if owner %}<div class="own"><p>{% if shared %}<strong>Shared.</strong> The badge is on your profile, so anyone can open this report.{% else %}<strong>Private.</strong> Only you can see this. To share it, add your badge to your profile README.{% endif %}</p>
+{% if owner and said %}<p class="said" role="status">{{ said }}</p>{% endif %}
+{% if owner %}<div class="own"><p>{% if shared %}<strong>Shared.</strong> The badge is on your profile, so anyone can open this report.{% else %}<strong>Private.</strong> Only you can see this. <a href="#share">Share it</a>{% endif %}</p>
 <form method="post" action="/logout"><button class="plain" type="submit">Sign out</button></form></div>{% endif %}
 <h1>{{ user }}</h1>
 {% if report.score is not none %}
@@ -34,10 +35,22 @@
 <div class="actions"><a class="button" href="/installed">Get my badge line</a>{% if install_url %}<a href="{{ install_url }}">I haven't installed it yet</a>{% endif %}</div>{% endif %}
 {% endif %}
 {% if state == "ok" and owner %}
-<section class="next"><h2>{{ "Your badge" if shared else "Share it" }}</h2><p>{{ "This line is on your profile. Remove it to make your report private again." if shared else "Paste this line into your profile README. Your score and this report then become public." }}</p>
+<section class="next" id="share">
+{% if shared %}<h2>Your badge is on your profile</h2>
+<p>Anyone can open your report. Remove the badge to make it private again.</p>
+{% else %}<h2>Share it</h2>
+<p>Put your badge on your GitHub profile. Your score and this report then become public.</p>{% endif %}
+{% if not has_readme %}<p>You need a profile README first. It's a public repository named <strong>{{ user }}</strong> with a README in it.</p>
+<div class="actions"><a class="button" href="https://github.com/new?name={{ user }}">Create my profile README</a></div>
+{% elif can_write %}<form class="actions" method="post" action="/share"><input type="hidden" name="form" value="{{ form }}"><button class="button" name="do" value="{{ "remove" if shared else "add" }}" type="submit">{{ "Remove my badge" if shared else "Add badge to my profile" }}</button><a href="https://github.com/{{ user }}">Open my profile</a></form>
+<p class="note">This edits your profile's README.md and no other file. You can undo it at any time. <a href="{{ settings_url }}">App settings</a></p>
+{% elif shared %}<div class="actions"><a class="button" href="{{ edit_url }}">Edit my README</a></div>
+{% else %}<div class="actions"><button class="button" id="open" type="button" data-edit="{{ edit_url }}">Copy badge and open my README</button></div>
+<p class="note">On GitHub, paste it where you want it and press <strong>Commit changes</strong>.</p>{% endif %}
+<details class="line"><summary>Use the badge somewhere else</summary>
 <pre><code id="snippet">[![Verified Activity]({{ base }}/badge/{{ user }}.svg)]({{ base }}/report/{{ user }})</code></pre>
-<div class="actions"><button class="button" id="copy" type="button">Copy badge line</button><a href="https://github.com/{{ user }}/{{ user }}">Open my profile README</a></div>
-<p class="note" role="status" id="status">Changes can take a few minutes to show.</p>
-<script src="/badge.js?v=5" defer></script></section>
+<button class="button" id="copy" type="button">Copy badge line</button></details>
+<p class="note" role="status" id="status"></p>
+<script src="/badge.js?v=6" defer></script></section>
 {% endif %}
 {% endblock %}

@@ -8,11 +8,11 @@
 <div class="actions"><a class="button" href="/me">See my report</a></div>
 {% else %}<h1>The app is connected</h1>
 <p class="lead">Your report is private for now. It opens once your badge is on your profile.</p>
-<p>Enter your username, then paste the line below into your profile README. This makes your score and report public.</p>
+<p>Enter your username, then press the button. It copies your badge and opens your README on GitHub. Paste it there and press <strong>Commit changes</strong>. Your score and report then become public.</p>
 <label for="user">GitHub username</label>
 <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="octocat">
 <pre><code id="snippet">[![Verified Activity]({{ base }}/badge/YOUR_USERNAME.svg)]({{ base }}/report/YOUR_USERNAME)</code></pre>
-<div class="actions"><button class="button" id="copy" type="button">Copy badge line</button></div>
+<div class="actions"><button class="button" id="open" type="button">Copy badge and open my README</button><button class="plain" id="copy" type="button">Only copy</button></div>
 <p class="note" role="status" id="status">The badge can take a minute to appear after you save your README.</p>
-<script src="/badge.js?v=5" defer></script>{% endif %}
+<script src="/badge.js?v=6" defer></script>{% endif %}
 {% endblock %}

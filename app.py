@@ -19,6 +19,7 @@ from verified_activity.render import badge_svg
 
 import signin
 from github_app import GitHubApp, NotInstalled, NotShared
+from profile_readme import CannotEdit
 from squares import grid_word
 
 app = Flask(__name__, static_folder="public", static_url_path="")
@@ -48,6 +49,15 @@ HEADERS = {
     "X-Frame-Options": "DENY",
 }
 recent: dict[tuple[str, str], tuple[float, tuple]] = {}  # public results only, for a minute or two
+SAID = {
+    "added": "Your badge is on your profile. Your score and report are now public.",
+    "removed": "Your badge is off your profile. Your report is private again within a few minutes.",
+    "no access": "The app can't reach your profile repository. Allow it in the app's settings, then try again.",
+    "no readme": "You don't have a profile README yet.",
+    "changed": "Your README changed while we were saving, so nothing was edited. Please try again.",
+    "by hand": "We couldn't edit your README safely, so we left it alone. Please change it by hand.",
+    "refused": "GitHub didn't accept the change, so nothing was edited. Please try again or do it by hand.",
+}
 visits: dict[str, list[float]] = {}
 
 
@@ -74,7 +84,7 @@ def harden(response: Response) -> Response:
 @app.before_request
 def slow_down():
     """Limit how fast one address can look people up. Badges are left out, as GitHub's image proxy shares addresses."""
-    if request.endpoint not in ("report_page", "me", "signin.login", "signin.callback"):
+    if request.endpoint not in ("report_page", "me", "share", "signin.login", "signin.callback"):
         return None
     now, address = time.monotonic(), request.headers.get("X-Real-IP", request.remote_addr or "")
     if len(visits) > 5000:
@@ -178,16 +188,36 @@ def me():
     if not user:
         return redirect("/login" if signin.enabled() else "/")
     login, report, state = lookup(user, public=False)
-    shared = False
+    sharing = {}
     if state == "ok":
         try:
-            shared = service().shared(login, request.host)
-        except (GitHubError, NotInstalled, OSError):
+            sharing = service().sharing(login, request.host)
+        except (GitHubError, NotInstalled, KeyError, OSError):
             pass
     response = app.make_response(render_template("report.html", user=login, report=report, state=state,
-                                                 owner=True, shared=shared))
+                                                 owner=True, form=session.get("form", ""),
+                                                 said=SAID.get(session.pop("said", "")), **sharing))
     response.headers["Cache-Control"] = PRIVATE
     return response
+
+
+@app.post("/share")
+def share():
+    """The signed-in person pressed the button to add or remove their own badge."""
+    user, form = session.get("user"), session.get("form", "")
+    if not user or not form or not hmac.compare_digest(form.encode(), request.form.get("form", "").encode()):
+        return problem("Please sign in again", "Nothing was changed.", 403)
+    add = request.form.get("do") == "add"
+    try:
+        service().share(user, request.host, add)
+        session["said"] = "added" if add else "removed"
+    except CannotEdit as err:
+        session["said"] = str(err)
+    except (GitHubError, NotInstalled, KeyError, ValueError, OSError) as err:
+        log.error("share failed: %s", type(err).__name__)
+        session["said"] = "refused"
+    recent.clear()
+    return redirect("/me", 303)
 
 
 @app.get("/installed")

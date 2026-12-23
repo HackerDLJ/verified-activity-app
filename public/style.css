@@ -61,3 +61,6 @@ main,header,footer{transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,
 details{width:100%;max-width:480px;margin-top:8px}summary{color:#79c0ff;cursor:pointer}
 header .mine{margin-left:auto;font-weight:500;color:#79c0ff}
 button.button{font:inherit;font-weight:600;cursor:pointer}
+.said{border:1px solid var(--green);background:var(--panel);border-radius:10px;padding:14px 18px;margin-bottom:20px;max-width:none}
+.line{max-width:none;margin:26px 0 12px}.line pre{margin-top:14px}
+.next .actions{margin-bottom:16px}

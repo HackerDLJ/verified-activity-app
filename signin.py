@@ -77,7 +77,7 @@ def callback():
     except (GitHubError, OSError, ValueError, KeyError):
         return redirect("/?signin=failed")
     session.clear()
-    session["user"] = user
+    session["user"], session["form"] = user, secrets.token_urlsafe(24)
     return redirect("/me")
 
 
