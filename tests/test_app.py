@@ -24,7 +24,7 @@ from verified_activity.github import GitHubError  # noqa: E402
 import app as web  # noqa: E402
 from github_app import GitHubApp  # noqa: E402
 from profile_readme import CannotEdit, edit, find_badges, with_one_badge  # noqa: E402
-from squares import FONT, grid_word, squares  # noqa: E402
+from squares import grid_word, squares  # noqa: E402
 
 RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = RSA.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -104,7 +104,7 @@ class AppTests(unittest.TestCase):
 
     def test_opening_a_badge_shows_a_page(self):
         shown = self.http.get("/badge/luke")
-        self.assertIn('aria-label="@Luke"', shown.text)
+        self.assertIn('<span>@</span>Luke</h1>', shown.text)
         self.assertIn('<p class="name">Luke &lt;b&gt;J&lt;/b&gt;</p>', shown.text)
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
         FakeGitHub.shared = False
@@ -403,8 +403,6 @@ class AppTests(unittest.TestCase):
     def test_squares_draw_every_score(self):
         for score in range(101):
             ET.fromstring(squares(str(score), "red"))
-        letters = "@-123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-        self.assertEqual(len({FONT[ch] for ch in letters}), len(letters))
         self.assertEqual(squares("1").count('class="on"'), 10)
         rows = grid_word("CONNECTED").split('data-rows="')[1].split('"')[0].split(",")
         self.assertEqual((len(rows), len({len(row) for row in rows})), (7, 1))

@@ -59,8 +59,8 @@ main,header,footer{transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,
 .own p{margin:0}.plain{font:inherit;color:#79c0ff;background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;white-space:nowrap}
 .big{width:100%;max-width:620px;aspect-ratio:385/91;object-fit:contain;display:block;margin-bottom:44px}
 .who{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 20px;margin-bottom:36px;overflow-wrap:anywhere}
-.handle{width:100%}.opening .handle .word{margin:0 auto 30px}
-.name{font-size:24px;font-weight:600;margin-bottom:12px;overflow-wrap:anywhere}
+.handle{margin-bottom:12px;max-width:100%;overflow-wrap:anywhere}.handle span{color:var(--green)}
+.name{font-size:20px;font-weight:600;margin-bottom:22px;overflow-wrap:anywhere}
 .opening .actions{justify-content:center;margin:14px 0 24px}
 details{width:100%;max-width:480px;margin-top:8px}summary{color:#79c0ff;cursor:pointer}
 header .mine{margin-left:auto;font-weight:500;color:#79c0ff}
