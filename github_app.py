@@ -165,12 +165,13 @@ class GitHubApp:
                 break
         return False
 
-    def readme(self, user: str, host: str) -> tuple[str, str]:
-        """The profile README of someone who shares their badge, as GitHub renders it, minus the badge."""
+    def readme(self, user: str, host: str, full: bool) -> tuple[str, str]:
+        """The profile README of someone who shares their badge, as GitHub renders it, with or without the badge."""
         token, login = self._installation_token(user)
         if not self._is_shared(self._client(token), login, host):
             raise NotShared(login)
-        return login, readme_page.without_badge(readme_page.rendered(token, login), login, host)
+        page = readme_page.dark(readme_page.rendered(token, login))
+        return login, page if full else readme_page.without_badge(page, login, host)
 
     def person(self, user: str, host: str) -> str:
         """The username as its owner writes it, once they share their badge. Real names are never looked up."""

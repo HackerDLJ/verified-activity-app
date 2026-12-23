@@ -230,15 +230,16 @@ def get_badge():
 
 
 @app.get("/readme/<user>")
-def readme(user: str):
+@app.get("/readme/<user>/full", defaults={"full": True})
+def readme(user: str, full: bool = False):
     """Someone's README for the frame on our pages. Scripts can't run in it, and it only loads GitHub's own images."""
     if not USERNAME.fullmatch(user):
         return missing(None)
     if request.query_string:
-        return redirect(url_for("readme", user=user), 301)
+        return redirect(request.path, 301)
     page, status, cache = "", 404, BRIEF
     try:
-        user, page = service().readme(user, request.host)
+        user, page = service().readme(user, request.host, full)
         status, cache = 200, REPORT
     except (GitHubError, NotInstalled, NotShared, KeyError, ValueError, OSError):
         pass

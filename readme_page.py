@@ -23,9 +23,13 @@ def rendered(token: str, login: str) -> str:
     return page.decode("utf-8", "replace") if len(page) <= LIMIT else ""
 
 
+def dark(page: str) -> str:
+    """Keep the dark version of themed pictures, as our pages are always dark."""
+    return re.sub(r"<source\b[^<>]*prefers-color-scheme:\s*light[^<>]*>", "", page, flags=re.I)
+
+
 def without_badge(page: str, login: str, host: str) -> str:
-    """Take our badge out, as the page already shows it, and keep the dark version of themed pictures."""
+    """Take our badge out, for the page that already shows it at the top."""
     badge = rf"<img\b[^<>]*//{re.escape(host)}/badge/{re.escape(login)}\.svg[^<>]*>"
     page = re.sub(rf"<a\b[^<>]*>\s*{badge}\s*</a>|{badge}", "", page, flags=re.I)
-    page = re.sub(r"<(p|div)\b[^<>]*>\s*</\1>", "", page, flags=re.I)
-    return re.sub(r"<source\b[^<>]*prefers-color-scheme:\s*light[^<>]*>", "", page, flags=re.I)
+    return re.sub(r"<(p|div)\b[^<>]*>\s*</\1>", "", page, flags=re.I)

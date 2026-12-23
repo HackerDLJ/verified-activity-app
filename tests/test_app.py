@@ -252,7 +252,8 @@ class AppTests(unittest.TestCase):
         page = me()
         self.assertIn("Your profile README is live", page)
         self.assertIn("Remove my badge", page)
-        self.assertIn('src="/readme/Luke"', page)
+        self.assertIn('src="/readme/Luke/full"', page)  # nothing left out: it should look like the real thing
+        self.assertIn('src="/readme/Luke"', self.http.get("/badge/luke").text)  # the badge is already at the top here
         self.assertEqual(len(find_badges(FakeGitHub.readme, "Luke", "localhost")), 1)
         gone = base64.b64decode(self.press("remove")[1].call_args.args[2]["content"]).decode()
         self.assertEqual(gone, '<h1 align="center">Luke</h1>\n')
@@ -278,7 +279,11 @@ class AppTests(unittest.TestCase):
         with mock.patch("readme_page.rendered", return_value=page) as asked:
             r = self.http.get("/readme/luke")
             self.assertIn('<h1>Hi</h1><picture><img src="b"></picture>', r.text)
+            whole = self.http.get("/readme/luke/full")
+            self.assertIn("/badge/Luke.svg", whole.text)
+            self.assertNotIn("prefers-color-scheme: light", whole.text)
             rules = r.headers["Content-Security-Policy"]
+            self.assertEqual(whole.headers["Content-Security-Policy"], rules)
             self.assertIn("default-src 'none'", rules)
             self.assertNotIn("script", rules)
             self.assertNotIn("allow-scripts", rules)

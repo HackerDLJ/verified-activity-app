@@ -29,6 +29,18 @@
       ],
       "destination": "/badge/:user",
       "permanent": false
+    },
+    {
+      "source": "/readme/:user([A-Za-z0-9-]+)/full",
+      "has": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest",
+          "value": "document"
+        }
+      ],
+      "destination": "/badge/:user",
+      "permanent": false
     }
   ],
   "headers": [
