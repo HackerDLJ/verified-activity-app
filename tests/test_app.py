@@ -552,6 +552,12 @@ class AppTests(unittest.TestCase):
         for path in ("/badge/stranger", "/report/luke", "/nowhere"):
             self.assertIn('content="noindex"', self.http.get(path).text, path)
 
+    def test_home_links_to_the_maker(self):
+        page = self.http.get("/").text
+        for link in ("github.com/HackerDLJ", "www.linkedin.com/in/lukejebasundar", "www.instagram.com/lukejebasundar",
+                     "www.youtube.com/@dljcodes"):
+            self.assertIn(f'href="https://{link}" target="_blank" rel="noopener me"', page)
+
     def test_every_page_loads(self):
         for path in ("/", "/get", "/installed", "/privacy", "/terms", "/support", "/style.css",
                      "/art/top.svg", "/readme.css", "/robots.txt",

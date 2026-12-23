@@ -11,6 +11,8 @@
 <details{% if problem %} open{% endif %}><summary>Looking for someone else?</summary>{% include "_lookup.html" %}</details>
 {% else %}{% include "_lookup.html" %}
 {% if install_url %}<p class="first">Only reports their owners have shared will open. For your own, <a href="{{ install_url }}">install the app</a>, then <a href="/installed">add your badge</a>.</p>{% endif %}{% endif %}
+<nav class="follow" aria-labelledby="follow"><p id="follow">Made by HackerDLJ</p>
+<ul>{% for title, link in (("GitHub", "https://github.com/HackerDLJ"), ("LinkedIn", "https://www.linkedin.com/in/lukejebasundar"), ("Instagram", "https://www.instagram.com/lukejebasundar"), ("YouTube", "https://www.youtube.com/@dljcodes")) %}<li><a href="{{ link }}" target="_blank" rel="noopener me">{{ title }}<img src="/art/go.svg" alt=""></a></li>{% endfor %}</ul></nav>
 </div>
 
 <h2>Connect</h2>
