@@ -19,7 +19,7 @@ X = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.4 -1.4 26.8 26.8" fill
      '"/></svg>')
 KEYS = ("github", "x", "linkedin", "instagram", "youtube", "email")
 KEY, GAP, SIDE = 62, 2, 25               # a key, the space between two, and the case at either end
-TALL, TOP = 128, 33                      # the whole picture, and where the keys start
+TALL, TOP = 98, 18                       # the whole picture, and where the keys start
 TURN = 7                                 # seconds for one round of presses
 
 
@@ -34,7 +34,7 @@ def board(wide):
     def slab(grow, corner, fill, extra=""):
         x, y, w, h = 19 - grow, TOP - 6 - grow, wide - 38 + 2 * grow, KEY + 12 + 2 * grow
         return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{corner}" fill="{fill}" {extra}/>'
-    return (slab(5, 24, "#000", 'opacity=".5" filter="url(#s)" transform="translate(0 5)"') + slab(10.2, 27, "url(#r)")
+    return (slab(9.6, 26.6, "#000", 'opacity=".4" filter="url(#s)" transform="translate(0 1)"') + slab(10.2, 27, "url(#r)")
             + slab(8.6, 25.6, "#0c0f13") + slab(8, 25, "url(#b)") + slab(0, 17, "#0a0c0f") + slab(0, 17, "url(#d)"))
 
 
@@ -50,7 +50,7 @@ def draw(i, icon, cap, wide):
 @keyframes k{{0%,{at[0]}%,{at[4]}%{{transform:none}}{at[1]}%,{at[2]}%{{transform:scale(.915)}}{at[3]}%{{transform:scale(1.012)}}}}
 @keyframes n{{0%,{at[0]}%,{at[3]}%{{opacity:0}}{at[1]}%,{at[2]}%{{opacity:.34}}}}
 @media (prefers-reduced-motion:reduce){{.k,.n{{animation:none}}}}</style>
-<defs><filter id="s" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+<defs><filter id="s" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="1"/></filter>
 <linearGradient id="r" x2="0" y2="1"><stop stop-color="#59626e"/><stop offset="1" stop-color="#363d46"/></linearGradient>
 <linearGradient id="b" x2="0" y2="1"><stop stop-color="#2b3138"/><stop offset="1" stop-color="#20252b"/></linearGradient>
 <linearGradient id="d" x2="0" y2="1"><stop stop-color="#000"/><stop offset=".16" stop-color="#000" stop-opacity="0"/></linearGradient></defs>
