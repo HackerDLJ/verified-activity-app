@@ -318,6 +318,11 @@ def terms():
     return render_template("terms.html")
 
 
+@app.get("/support")
+def support():
+    return render_template("support.html")
+
+
 @app.get("/health")
 def health():
     ready = all(os.environ.get(k) for k in ("GITHUB_APP_ID", "GITHUB_PRIVATE_KEY", "GITHUB_WEBHOOK_SECRET"))

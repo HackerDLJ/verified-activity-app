@@ -509,7 +509,8 @@ class AppTests(unittest.TestCase):
             self.assertEqual(self.http.get("/health").status_code, 503)
 
     def test_every_page_loads(self):
-        for path in ("/", "/get", "/installed", "/privacy", "/terms", "/style.css", "/art/top.svg", "/readme.css"):
+        for path in ("/", "/get", "/installed", "/privacy", "/terms", "/support", "/style.css",
+                     "/art/top.svg", "/readme.css"):
             with self.http.get(path) as r:
                 self.assertEqual(r.status_code, 200, path)
 

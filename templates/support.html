@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Support - Verified Activity{% endblock %}
+{% block body %}
+<h1>Support</h1>
+<p class="lead">Quick answers first. If yours isn't here, send us a message.</p>
+<div class="actions"><a class="button" href="mailto:lukejebasundar@gmail.com?subject=Verified%20Activity">Email us</a><a href="https://github.com/HackerDLJ/verified-activity-app/issues/new" target="_blank" rel="noopener">Report a problem on GitHub</a></div>
+<h2>My badge says "Not enough data"</h2>
+<p>A score needs at least 20 of your own commits in public repositories that the app can see. Forks and private repositories don't count. The badge fills in by itself once you have enough.</p>
+<h2>My badge says "Private"</h2>
+<p>A score is only shown while the badge is on your profile README. If you've just added it, wait a few minutes and reload.</p>
+<h2>My score looks too low</h2>
+<p>Imported repositories, heavy rebasing and automated commits can all lower it. Your report shows which check took points off.</p>
+<h2>The app can't change my README</h2>
+<p>It needs access to your profile repository, the one with the same name as your account. Add it in the <a href="https://github.com/settings/installations" target="_blank" rel="noopener">app's settings on GitHub</a>, then try again. The app only writes a new README if you don't have one.</p>
+<h2>How do I stop using it?</h2>
+<p>Press <strong>Remove my badge</strong> on <a href="/me">your report</a>, then uninstall the app in the same settings.</p>
+{% endblock %}
