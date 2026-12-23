@@ -1,4 +1,5 @@
 """Tests with a fake GitHub. No network and no real credentials."""
+import base64
 import hashlib
 import hmac
 import json
@@ -8,6 +9,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
 import jwt
 from cryptography.hazmat.primitives import serialization
@@ -29,6 +32,7 @@ class FakeGitHub:
     """Stands in for verified_activity.github.Client."""
     calls: list = []
     broken = False
+    shared = True
 
     def __init__(self, token):
         self.token = token
@@ -54,6 +58,9 @@ class FakeGitHub:
             return {"repositories": [{**repo, "full_name": "Luke/app"}, {**repo, "full_name": "Luke/Frozen"},
                                      {**repo, "full_name": "Luke/secret", "private": True},
                                      {**repo, "full_name": "Luke/forked", "fork": True}]}
+        if path == "repos/Luke/Luke/readme":
+            text = "# Hi\n![b](https://localhost/badge/luke.svg)" if self.shared else "# Hi"
+            return {"content": base64.encodebytes(text.encode()).decode()}
         if self.broken:
             raise GitHubError("GitHub returned HTTP 403")
         out = []
@@ -66,7 +73,7 @@ class FakeGitHub:
 
 class AppTests(unittest.TestCase):
     def setUp(self):
-        FakeGitHub.calls, FakeGitHub.broken = [], False
+        FakeGitHub.calls, FakeGitHub.broken, FakeGitHub.shared = [], False, True
         os.environ["GITHUB_WEBHOOK_SECRET"] = "s3cret"
         web.service.cache_clear()
         self.real, web.service = web.service, lambda: GitHubApp("1", PEM, "luke/frozen", FakeGitHub)
@@ -79,13 +86,13 @@ class AppTests(unittest.TestCase):
         r = self.http.get("/badge/luke.svg")
         self.assertEqual((r.status_code, r.mimetype), (200, "image/svg+xml"))
         self.assertIn("100/100 verified", r.text)
-        self.assertIn("s-maxage=21600", r.headers["Cache-Control"])
+        self.assertIn("s-maxage=3600", r.headers["Cache-Control"])
 
     def test_private_forked_and_excluded_repos_are_never_read(self):
         self.http.get("/badge/luke.svg")
         read = [path for path, _ in FakeGitHub.calls if str(path).startswith("repos/")]
         self.assertTrue(read)
-        self.assertTrue(all(p.startswith("repos/Luke/app/") for p in read), read)
+        self.assertTrue(all(p.startswith(("repos/Luke/app/", "repos/Luke/Luke/readme")) for p in read), read)
 
     def test_token_is_limited_to_metadata(self):
         self.http.get("/badge/luke.svg")
@@ -94,9 +101,49 @@ class AppTests(unittest.TestCase):
 
     def test_accounts_without_the_app_are_not_checked(self):
         for user in ("stranger", "gone"):
-            self.assertIn("not installed", self.http.get(f"/badge/{user}.svg").text)
+            self.assertIn("private", self.http.get(f"/badge/{user}.svg").text)
             self.assertEqual(self.http.get(f"/report/{user}").status_code, 404)
         self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
+
+    def test_reports_are_private_until_shared(self):
+        FakeGitHub.shared = False
+        page, badge = self.http.get("/report/luke"), self.http.get("/badge/luke.svg")
+        self.assertEqual(page.status_code, 404)
+        for text in (page.text, badge.text):
+            self.assertNotIn("100", text.replace("100%", "").split("</title>")[-1] if text is badge.text else text)
+        self.assertFalse([c for c in FakeGitHub.calls if "commits" in str(c[0])])
+        stranger = self.http.get("/report/stranger")  # nobody can tell who has installed the app
+        self.assertEqual(stranger.text.replace("stranger", "luke"), page.text)
+
+    def test_only_the_owner_sees_a_private_report(self):
+        FakeGitHub.shared = False
+        self.assertEqual(self.http.get("/me").status_code, 302)
+        with self.http.session_transaction(base_url="https://localhost") as s:
+            s["user"] = "Luke"
+        r = self.http.get("/me", base_url="https://localhost")
+        self.assertIn("Score: 100 out of 100", r.text)
+        self.assertIn("Only you can see this", r.text)
+        self.assertEqual(r.headers["Cache-Control"], "private, no-store")
+        self.assertEqual(self.http.get("/report/luke", base_url="https://localhost").status_code, 404)
+        self.http.post("/logout", base_url="https://localhost")
+        self.assertEqual(self.http.get("/me", base_url="https://localhost").status_code, 302)
+
+    def test_forged_cookies_and_sign_in_state_are_refused(self):
+        self.http.set_cookie("va", "eyJ1c2VyIjoiTHVrZSJ9.fake.fake", domain="localhost")
+        self.assertEqual(self.http.get("/me", base_url="https://localhost").status_code, 302)
+        env = {"GITHUB_CLIENT_ID": "id", "GITHUB_CLIENT_SECRET": "sec"}
+        with mock.patch.dict(os.environ, env), mock.patch("signin.exchange", return_value="Luke") as swap:
+            start = self.http.get("/login", base_url="https://localhost")
+            self.assertTrue(start.location.startswith("https://github.com/login/oauth/authorize?"))
+            state = parse_qs(urlparse(start.location).query)["state"][0]
+            self.assertEqual(self.http.get("/callback?code=x&state=wrong", base_url="https://localhost").location, "/")
+            swap.assert_not_called()
+            self.http.get("/login", base_url="https://localhost")
+            reused = self.http.get(f"/callback?code=x&state={state}", base_url="https://localhost")
+            self.assertEqual(reused.location, "/")
+            state = parse_qs(urlparse(self.http.get("/login", base_url="https://localhost").location).query)["state"][0]
+            done = self.http.get(f"/callback?code=x&state={state}", base_url="https://localhost")
+            self.assertEqual(done.location, "/me")
 
     def test_bad_usernames_never_reach_github(self):
         for user in ("a%0Ab", "..", "-x", "x" * 40, "%3Cscript%3E"):

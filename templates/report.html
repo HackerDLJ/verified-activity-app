@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ user }} - Verified Activity{% endblock %}
-{% block field %}<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.hidden&&!document.referrer.startsWith(location.origin+"/")){document.documentElement.classList.add("intro");setTimeout(()=>document.documentElement.classList.remove("intro"),3000)}</script><canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=3" defer></script>{% endblock %}
+{% block field %}<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.hidden&&(!document.referrer.startsWith(location.origin+"/")||performance.getEntriesByType("navigation")[0]?.type==="reload")){document.documentElement.classList.add("intro");setTimeout(()=>document.documentElement.classList.remove("intro"),3000)}</script><canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=4" defer></script>{% endblock %}
 {% block body %}
 {% if state == "ok" %}
+{% if owner %}<div class="own"><p>{% if shared %}<strong>Shared.</strong> The badge is on your profile, so anyone can open this report.{% else %}<strong>Private.</strong> Only you can see this. To share it, add your badge to your profile README.{% endif %}</p>
+<form method="post" action="/logout"><button class="plain" type="submit">Sign out</button></form></div>{% endif %}
 <h1>{{ user }}</h1>
 {% if report.score is not none %}
 {% set tone = "green" if report.score >= 80 else "amber" if report.score >= 55 else "red" %}
@@ -19,12 +21,15 @@
 {% elif state == "not found" %}
 <h1>That isn't a GitHub username</h1><p class="lead">Check the spelling and try again.</p>
 {% include "_lookup.html" %}
+{% elif state == "not installed" %}
+<h1>One step left, {{ user }}</h1><p class="lead">Install Verified Activity on your account and choose which repositories count.</p>
+{% if install_url %}<div class="actions"><a class="button" href="{{ install_url }}">Install on GitHub</a></div>{% endif %}
 {% else %}
-<h1>No report for {{ user }} yet</h1><p class="lead">This account hasn't installed Verified Activity. Only people who install it are checked.</p>
-{% if install_url %}<div class="actions"><a class="button" href="{{ install_url }}">This is me, install it</a><a href="/">Look up another name</a></div>{% endif %}
+<h1>No public report for {{ user }}</h1><p class="lead">Reports are private unless their owner chooses to share them.</p>
+<div class="actions">{% if can_sign_in %}<a class="button" href="/me">This is me, sign in</a>{% elif install_url %}<a class="button" href="{{ install_url }}">This is me, install it</a>{% endif %}<a href="/">Back to start</a></div>
 {% endif %}
-{% if state == "ok" %}
-<section class="next"><h2>Want your own?</h2><p>Install Verified Activity to get a report and a badge for your profile.</p>
-<div class="actions">{% if install_url %}<a class="button" href="{{ install_url }}">Install on GitHub</a>{% endif %}<a href="/">Look up another name</a></div></section>
+{% if state == "ok" and owner %}
+<section class="next"><h2>{{ "Your badge" if shared else "Share it" }}</h2><p>{{ "This line is on your profile. Remove it to make your report private again." if shared else "Paste this line into your profile README. Your score and this report then become public." }}</p>
+<pre><code>[![Verified Activity]({{ base }}/badge/{{ user }}.svg)]({{ base }}/report/{{ user }})</code></pre></section>
 {% endif %}
 {% endblock %}

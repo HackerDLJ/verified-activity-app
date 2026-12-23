@@ -11,6 +11,7 @@ At [github.com/settings/apps/new](https://github.com/settings/apps/new), replaci
 | Setting | Value |
 |---|---|
 | Homepage URL | `https://DOMAIN` |
+| Callback URL | `https://DOMAIN/callback` |
 | Setup URL | `https://DOMAIN/installed` |
 | Webhook URL | `https://DOMAIN/webhook` |
 | Webhook secret | a long random password |
@@ -29,6 +30,8 @@ Under **Settings > Environment Variables**, add these and redeploy:
 | `GITHUB_PRIVATE_KEY` | Whole contents of the `.pem` file |
 | `GITHUB_WEBHOOK_SECRET` | The secret from step 2 |
 | `GITHUB_APP_SLUG` | The part after `github.com/apps/` |
+| `GITHUB_CLIENT_ID` | Client ID from the app's page |
+| `GITHUB_CLIENT_SECRET` | A client secret from the app's Credentials page. Turns on "Sign in with GitHub". |
 | `EXCLUDE_REPOS` | Optional. Repositories to never read, such as `owner/name` |
 
 `https://DOMAIN/health` shows `ok` when the required settings are in place.

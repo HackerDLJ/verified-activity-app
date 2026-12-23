@@ -7,23 +7,33 @@ import hmac
 import logging
 import os
 import re
+import secrets
+from datetime import timedelta
 from functools import lru_cache
 
-from flask import Flask, Response, redirect, render_template, request, url_for
+from flask import Flask, Response, redirect, render_template, request, session, url_for
 from verified_activity.analysis import Report
 from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
 
-from github_app import GitHubApp, NotInstalled
+import signin
+from github_app import GitHubApp, NotInstalled, NotShared
 from squares import grid_word
 
 app = Flask(__name__, static_folder="public", static_url_path="")
+# Sessions only hold a username. The key is derived so there is one less secret to set up.
+_seed = os.environ.get("GITHUB_CLIENT_SECRET", "")
+app.secret_key = hashlib.sha256(b"session:" + _seed.encode()).digest() if _seed else secrets.token_bytes(32)
+app.config.update(SESSION_COOKIE_NAME="va", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True,
+                  SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(days=1))
+app.register_blueprint(signin.bp)
 log = logging.getLogger("verified-activity")
 logging.basicConfig(level=logging.INFO)
 
 USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
-FRESH = "public, max-age=3600, s-maxage=21600, stale-while-revalidate=604800"
-BRIEF = "public, max-age=60, s-maxage=60"
+BADGE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+REPORT = "public, max-age=0, s-maxage=300"
+BRIEF = "public, max-age=0, s-maxage=60"
 
 
 @lru_cache(maxsize=1)
@@ -35,7 +45,7 @@ def service() -> GitHubApp:
 def links():
     slug = os.environ.get("GITHUB_APP_SLUG")
     install_url = f"https://github.com/apps/{slug}/installations/new" if slug else None
-    return {"grid_word": grid_word, "install_url": install_url,
+    return {"grid_word": grid_word, "install_url": install_url, "can_sign_in": signin.enabled(),
             "base": request.url_root.replace("http://", "https://", 1).rstrip("/")}
 
 
@@ -47,15 +57,18 @@ def harden(response: Response) -> Response:
     return response
 
 
-def lookup(user: str) -> tuple[str, Report | None, str]:
-    """Return (login, report, state). State is ok, not installed, not found or unavailable."""
+def lookup(user: str, public: bool = True) -> tuple[str, Report | None, str]:
+    """Return (login, report, state). State is ok, private, not installed, not found or unavailable."""
     if not USERNAME.fullmatch(user):
         return user, None, "not found"
     try:
-        login, report = service().check(user)
+        login, report = service().check(user, request.host if public else None)
         return login, report, "ok"
+    except NotShared:
+        return user, None, "private"
     except NotInstalled:
-        return user, None, "not installed"
+        # In public, look the same as "private" so nobody can tell who has installed the app.
+        return user, None, "private" if public else "not installed"
     except (GitHubError, KeyError, ValueError, OSError) as err:
         log.error("check failed: %s", type(err).__name__)
         return user, None, "unavailable"
@@ -63,7 +76,7 @@ def lookup(user: str) -> tuple[str, Report | None, str]:
 
 @app.get("/")
 def home():
-    return render_template("home.html")
+    return render_template("home.html", signin_failed=request.args.get("signin") == "failed")
 
 
 @app.get("/badge/<user>.svg")
@@ -71,7 +84,7 @@ def badge(user: str):
     _, report, state = lookup(user)
     # Image proxies hide non-200 responses, so problems are shown inside the badge.
     response = Response(badge_svg(report or Report(None, state, 0)), mimetype="image/svg+xml")
-    response.headers["Cache-Control"] = FRESH if state == "ok" else BRIEF
+    response.headers["Cache-Control"] = BADGE if state == "ok" else BRIEF
     response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
     return response
 
@@ -90,7 +103,26 @@ def report_page(user: str):
     login, report, state = lookup(user)
     status = {"ok": 200, "unavailable": 503}.get(state, 404)
     response = app.make_response((render_template("report.html", user=login, report=report, state=state), status))
-    response.headers["Cache-Control"] = FRESH if state == "ok" else BRIEF
+    response.headers["Cache-Control"] = REPORT if state == "ok" else BRIEF
+    return response
+
+
+@app.get("/me")
+def me():
+    """The signed-in person's own report. Never cached, never visible to anyone else."""
+    user = session.get("user")
+    if not user:
+        return redirect("/login" if signin.enabled() else "/")
+    login, report, state = lookup(user, public=False)
+    shared = False
+    if state == "ok":
+        try:
+            shared = service().shared(login, request.host)
+        except (GitHubError, NotInstalled, OSError):
+            pass
+    response = app.make_response(render_template("report.html", user=login, report=report, state=state,
+                                                 owner=True, shared=shared))
+    response.headers["Cache-Control"] = "private, no-store"
     return response
 
 

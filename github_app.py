@@ -19,6 +19,10 @@ class NotInstalled(Exception):
     """The account has not installed the app, so we do not check it."""
 
 
+class NotShared(Exception):
+    """The owner has not chosen to make this result public."""
+
+
 def load_key(value: str) -> str:
     """Accept a PEM as-is, with escaped newlines, or base64 encoded."""
     value = value.strip().replace("\\n", "\n")
@@ -67,8 +71,25 @@ class GitHubApp:
         keep.sort(key=lambda r: r.get("pushed_at") or "", reverse=True)
         return [r["full_name"] for r in keep[:MAX_REPOS]]
 
-    def check(self, user: str) -> tuple[str, Report]:
+    def _is_shared(self, client: Client, login: str, host: str) -> bool:
+        """People share by putting their badge on their own profile README. Nothing else makes a result public."""
+        try:
+            readme = client.get(f"repos/{login}/{login}/readme")
+        except GitHubError as err:
+            if "404" in str(err):
+                return False
+            raise
+        text = base64.b64decode(readme.get("content", "")).decode("utf-8", "replace").lower()
+        return f"//{host}/badge/{login}.svg".lower() in text
+
+    def shared(self, user: str, host: str) -> bool:
+        return self._is_shared(*self._installation_client(user), host)
+
+    def check(self, user: str, public_host: str | None = None) -> tuple[str, Report]:
+        """Score an account. With ``public_host`` set, refuse unless the owner shares the result."""
         client, login = self._installation_client(user)
+        if public_host and not self._is_shared(client, login, public_host):
+            raise NotShared(login)
         try:
             account = fetch_account(client, login)
         except GitHubError:

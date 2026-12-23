@@ -16,13 +16,13 @@ Verified Activity checks whether your own commit history looks natural and turns
 Install the app, choose which repositories count, and paste one line into your profile README. There's no workflow file to add.
 
 ### How it works
-Verified Activity looks at commit dates, daily rhythm, message variety and signatures, then scores your history from 0 to 100. Results refresh about every six hours.
+Verified Activity looks at commit dates, daily rhythm, message variety and signatures, then scores your history from 0 to 100. Results refresh about every hour.
 
 ### Every point explained
 Your badge links to a full report, so anyone can see how the score was reached.
 
 ### Private by design
-It uses read-only Metadata access. It never reads your code, skips private repositories, and only checks accounts that install it.
+It uses read-only Metadata access. It never reads your code, skips private repositories, and keeps your report private until you add the badge to your profile.
 
 ### Honest about its limits
 The score is a signal, not proof, and it isn't a GitHub certification.

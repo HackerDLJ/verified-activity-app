@@ -1,12 +1,16 @@
 {% extends "base.html" %}
-{% block field %}<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.hidden&&!document.referrer.startsWith(location.origin+"/")){document.documentElement.classList.add("intro");setTimeout(()=>document.documentElement.classList.remove("intro"),3000)}</script><canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=3" defer></script>{% endblock %}
+{% block field %}<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!document.hidden&&(!document.referrer.startsWith(location.origin+"/")||performance.getEntriesByType("navigation")[0]?.type==="reload")){document.documentElement.classList.add("intro");setTimeout(()=>document.documentElement.classList.remove("intro"),3000)}</script><canvas id="field" aria-hidden="true"></canvas><script src="/field.js?v=4" defer></script>{% endblock %}
 {% block body %}
 <div class="opening">
 {{ grid_word("VERIFIED", label="Verified") }}
 <h1>See what is behind your green squares</h1>
 <p class="lead">Verified Activity checks whether your own commit history looks natural and gives you a badge for your profile.</p>
-{% include "_lookup.html" %}
-{% if install_url %}<p class="first">First time here? <a href="{{ install_url }}">Install it on GitHub</a>, then look up your name. It's free, only needs read&#8209;only access, and never reads your code.</p>{% endif %}
+{% if can_sign_in %}<div class="actions"><a class="button" href="/me">Sign in with GitHub</a>{% if install_url %}<a href="{{ install_url }}">Install it first</a>{% endif %}</div>
+<p class="first">Your report is private. Only you can see it unless you add the badge to your profile.</p>
+{% if signin_failed %}<p class="problem">Sign-in didn't work. Please try again.</p>{% endif %}
+<details{% if problem %} open{% endif %}><summary>Look up a shared report</summary>{% include "_lookup.html" %}</details>
+{% else %}{% include "_lookup.html" %}
+{% if install_url %}<p class="first">First time here? <a href="{{ install_url }}">Install it on GitHub</a>. Reports are private until their owner adds the badge to their profile.</p>{% endif %}{% endif %}
 </div>
 
 <h2>Connect</h2>
@@ -18,8 +22,10 @@
 
 <h2>How it works</h2>
 <p>A contribution graph can be filled with back-dated commits, so green squares say little by themselves. Verified Activity looks at commit dates, patterns, messages and signatures in your public repositories, then scores them from 0 to 100.</p>
-<p>Every badge has a report that explains each check. Results refresh about every six hours.</p>
+<p>Every badge has a report that explains each check. Results refresh about every hour.</p>
 
 <h2>What the score means</h2>
 <p>It's a signal, not proof. The checks are hand-picked rules, honest histories can score low, and a careful forger can pass. Only accounts that install the app are checked, so nobody else can run it on you.</p>
+<h2>Who can see your report</h2>
+<p>Only you, until you put the badge on your profile README. Take the badge off and your report is private again. Reports never show your code, emails, commit messages or repository names.</p>
 {% endblock %}
