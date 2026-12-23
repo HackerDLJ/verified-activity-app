@@ -12,7 +12,7 @@
 {% else %}{% include "_lookup.html" %}
 {% if install_url %}<p class="first">Only reports their owners have shared will open. For your own, <a href="{{ install_url }}">install the app</a>, then <a href="/installed">add your badge</a>.</p>{% endif %}{% endif %}
 <nav class="follow" aria-labelledby="follow">
-<ul class="dock" id="dock">{% for title, link, icon in (("GitHub", "https://github.com/HackerDLJ", "github"), ("LinkedIn", "https://www.linkedin.com/in/lukejebasundar", "linkedin"), ("Instagram", "https://www.instagram.com/lukejebasundar", "instagram"), ("YouTube", "https://www.youtube.com/@dljcodes", "youtube")) %}<li><a href="{{ link }}" target="_blank" rel="noopener me"><span class="tile"><img src="/art/{{ icon }}.svg" alt=""></span><span class="tip">{{ title }}</span></a></li>{% endfor %}</ul>
+{% from "_social.html" import social %}<ul class="dock" id="dock">{% for title, link, icon in social %}<li><a href="{{ link }}" target="_blank" rel="noopener me"><span class="tile"><img src="/art/{{ icon }}.svg" alt=""></span><span class="tip">{{ title }}</span></a></li>{% endfor %}</ul>
 <p id="follow">Made by <strong>HackerDLJ</strong></p></nav>
 <script src="/dock.js?v=1" defer></script>
 </div>
