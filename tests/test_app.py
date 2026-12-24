@@ -389,6 +389,15 @@ class AppTests(unittest.TestCase):
         own += f'<img src="{live}"></picture>'
         self.assertEqual(with_one_badge(own, "Luke", "localhost"), own)     # they've set up their own light version
 
+    def test_the_actions_light_badge_is_switched_too(self):
+        wrap = ('Hi\n\n<picture>\n  <source media="(prefers-color-scheme: light)" srcset="{}">\n'
+                '  <img src="{}" alt="verified activity">\n</picture>\n')
+        ours = wrap.format("https://localhost/light/Luke.svg", "https://localhost/badge/Luke.svg")
+        for folder in ("dist/", "./", "https://raw.githubusercontent.com/Luke/Luke/main/dist/"):
+            text = wrap.format(f"{folder}verified-activity-light.svg", f"{folder}verified-activity.svg")
+            self.assertEqual(with_one_badge(text, "Luke", "localhost"), ours)
+        self.assertEqual(with_one_badge(ours, "Luke", "localhost"), ours)
+
     def test_light_badge_follows_the_same_rules(self):
         dark, light = self.http.get("/badge/luke.svg"), self.http.get("/light/luke.svg")
         self.assertIn("100/100 verified", light.text)

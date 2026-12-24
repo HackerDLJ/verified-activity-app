@@ -94,6 +94,9 @@ def _switch(text: str, badge: Badge, login: str, host: str) -> str:
     spans = [(badge.image, f"https://{host}/badge/{login}.svg")]
     if badge.link:
         spans.append((badge.link, f"https://{host}/report/{login}"))
+    light = _addresses(login, host)[1].replace("activity", "activity-light")  # the Action's own light version
+    spans += [(m.span(1), f"https://{host}/light/{login}.svg") for m in re.compile(
+        rf"""\ssrcset\s*=\s*["']?({light})(?=["'\s>])""", re.I).finditer(text, badge.start, badge.end)]
     for (start, end), url in sorted(spans, reverse=True):
         text = text[:start] + url + text[end:]
     return text
