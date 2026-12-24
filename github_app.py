@@ -135,9 +135,10 @@ class GitHubApp:
         readme = self._readme(client, login)
         text = self._text(readme)
         repo = self._profile_repo(client, login) if readme is None else "ready"
+        badges = profile_readme.find_badges(text, login, host)
         return {"repo": repo, "reachable": self._reaches(client, installation, login),
                 "shared": f"//{host}/badge/{login}.svg".lower() in text.lower(),
-                "badges": len(profile_readme.find_badges(text, login, host)), "has_readme": readme is not None,
+                "badges": len(badges), "themed": all(b.themed for b in badges), "has_readme": readme is not None,
                 "can_write": (installation.get("permissions") or {}).get("single_file") == "write",
                 "edit_url": (readme or {}).get("html_url", "").replace("/blob/", "/edit/", 1),
                 "settings_url": f"https://github.com/settings/installations/{installation['id']}"}

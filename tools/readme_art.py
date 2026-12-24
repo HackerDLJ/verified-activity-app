@@ -35,8 +35,7 @@ def wave(top: bool) -> str:
             f'{"".join(columns)}</svg>\n')
 
 
-def button(text: str, width: int, solid: bool) -> str:
-    fill, line, ink = ("#238636", "#2ea043", "#ffffff") if solid else ("#161b22", "#30363d", "#e6edf3")
+def button(text: str, width: int, fill: str, line: str, ink: str) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width + 8}" height="52" '
             f'viewBox="-4 -4 {width + 8} 52" role="img" aria-label="{text}">'
             f'<rect x=".5" y=".5" width="{width - 1}" height="43" rx="8" fill="{fill}" '
@@ -47,6 +46,8 @@ def button(text: str, width: int, solid: bool) -> str:
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, art in {"top": wave(True), "bottom": wave(False), "report": button("See the full report", 192, True),
-                      "get": button("Get your own badge", 192, False)}.items():
+    for name, art in {"top": wave(True), "bottom": wave(False),
+                      "report": button("See the full report", 192, "#238636", "#2ea043", "#ffffff"),
+                      "get": button("Get your own badge", 192, "#161b22", "#30363d", "#e6edf3"),
+                      "get-light": button("Get your own badge", 192, "#f6f8fa", "#c5ced8", "#1f2328")}.items():
         (OUT / f"{name}.svg").write_text(art)

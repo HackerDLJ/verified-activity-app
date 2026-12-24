@@ -20,6 +20,7 @@ from verified_activity.analysis import Report
 from verified_activity.github import GitHubError
 from verified_activity.render import badge_svg
 
+import readme_page
 import signin
 import skin
 from github_app import GitHubApp, NotInstalled, NotShared, key_fingerprint
@@ -66,6 +67,7 @@ SAID = {
     "missing": "You don't have a profile repository yet. Create it first, then come back here.",
     "private": "Your profile repository is private. Make it public on GitHub, then try again.",
     "switched": "Done. Your profile now shows one live badge, in the same place. Your score and report are public.",
+    "themed": "Done. Your badge now matches GitHub's light and dark mode, in the same place.",
     "already": "Your badge is already on your profile, so nothing was added.",
     "removed": "Your badge is off your profile. Your report is private again within a few minutes.",
     "no access": "The app can't reach your profile repository. Allow it in the app's settings, then try again.",
@@ -176,6 +178,14 @@ def badge(user: str):
     return drawn(user)
 
 
+@app.get("/light/<user>.svg")
+def light_badge(user: str):
+    """The same badge for GitHub's light mode."""
+    if request.query_string and USERNAME.fullmatch(user):
+        return redirect(url_for("light_badge", user=user), 301)
+    return drawn(user, skin.BADGE)
+
+
 def drawn(user: str, theme: dict | None = None):
     try:
         _, report, state = workers.submit(public_lookup, user, request.host).result(PATIENCE)
@@ -204,7 +214,7 @@ def drawn(user: str, theme: dict | None = None):
 def light_card(name: str):
     """The cards of our own profile README, in stronger colours for light mode. Nothing else can be asked for."""
     if name == "badge":
-        return drawn(skin.LOGIN, skin.BADGE)
+        return redirect(url_for("light_badge", user=skin.LOGIN), 301)
     if name not in skin.CARDS:
         abort(404)
     try:
@@ -314,7 +324,7 @@ def me():
             pass
     if sharing and not sharing["has_readme"]:
         new = starter(login, request.host)
-        sharing["draft"] = Markup(new.replace(f"/badge/{login}.svg", "/preview.svg"))
+        sharing["draft"] = Markup(readme_page.dark(new).replace(f"/badge/{login}.svg", "/preview.svg"))
         sharing["editor_url"] = f"https://github.com/{login}/{login}/new/main?" + urlencode(
             {"filename": "README.md", "value": new})
     response = app.make_response(render_template("report.html", user=login, report=report, state=state,

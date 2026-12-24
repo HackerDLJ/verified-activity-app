@@ -8,7 +8,7 @@
   };
   const fill = () => {
     const user = name() || 'YOUR_USERNAME';
-    line.textContent = `[![Verified Activity](${base}/badge/${user}.svg)](${base}/report/${user})`;
+    line.textContent = `<a href="${base}/report/${user}"><picture><source media="(prefers-color-scheme: light)" srcset="${base}/light/${user}.svg"><img src="${base}/badge/${user}.svg" alt="Verified Activity"></picture></a>`;
   };
   const copy = async () => {
     if (input && !name()) { status.textContent = 'Enter your GitHub username first.'; input.focus(); return false; }

@@ -351,12 +351,73 @@ class AppTests(unittest.TestCase):
     OURS = ('\n<!-- verified-activity:start -->\n[![Verified Activity](https://localhost/badge/Luke.svg)]'
             '(https://localhost/report/Luke)\n<!-- verified-activity:end -->\n')
 
+    LIGHT = '<picture><source media="(prefers-color-scheme: light)" srcset="https://localhost/light/Luke.svg">'
+
+    def test_a_badge_already_there_learns_the_light_version(self):
+        FakeGitHub.allowed = {"metadata": "read", "single_file": "write"}
+        self.sign_in()
+        FakeGitHub.readme = f"# Hi\n{self.OURS}\nbye\n"
+        self.assertIn("Match light and dark mode</button>", self.http.get("/me", base_url="https://localhost").text)
+        sent = self.press("add")[1].call_args.args[2]
+        self.assertEqual(sent["message"], "Match the activity badge to light and dark mode")
+        FakeGitHub.readme = base64.b64decode(sent["content"]).decode()
+        self.assertEqual(FakeGitHub.readme, "# Hi\n\n<!-- verified-activity:start -->\n"
+                         f'<a href="https://localhost/report/Luke">{self.LIGHT}'
+                         '<img src="https://localhost/badge/Luke.svg" alt="Verified Activity"></picture></a>\n'
+                         "<!-- verified-activity:end -->\n\nbye\n")
+        page = self.http.get("/me", base_url="https://localhost").text
+        self.assertIn("now matches GitHub&#39;s light and dark mode", page)
+        self.assertNotIn("Match light and dark mode</button>", page)
+        self.assertFalse(self.press("add")[1].called)
+        gone = self.press("remove")[1].call_args.args[2]
+        self.assertNotIn("localhost", base64.b64decode(gone["content"]).decode())
+
+    def test_the_light_version_keeps_what_people_wrote(self):
+        live, switch = "https://localhost/badge/Luke.svg", self.LIGHT
+        for before, after in (
+            (f'<img width="300" src="{live}">', f'{switch}<img width="300" src="{live}"></picture>'),
+            (f'![My "real" <score>]({live} "t") hi', switch +
+             f'<img src="{live}" alt="My &quot;real&quot; &lt;score&gt;"></picture> hi'),
+            (f"| ![a](a.svg) | [![x]({live})](https://b.c/d) |", f'| ![a](a.svg) | <a href="https://b.c/d">{switch}'
+                                                                f'<img src="{live}" alt="x"></picture></a> |'),
+            (f'<a href="b">\n  <img src="{live}">\n</a>',
+             f'<a href="b">\n  {switch}<img src="{live}"></picture>\n</a>')):
+            self.assertEqual(with_one_badge(before, "Luke", "localhost"), after)
+            self.assertEqual(with_one_badge(after, "Luke", "localhost"), after)
+            self.assertEqual([b.themed for b in find_badges(after, "Luke", "localhost")], [True])
+        own = '<picture><source media="(prefers-color-scheme: light)" srcset="https://a.b/c.svg">'
+        own += f'<img src="{live}"></picture>'
+        self.assertEqual(with_one_badge(own, "Luke", "localhost"), own)     # they've set up their own light version
+
+    def test_light_badge_follows_the_same_rules(self):
+        dark, light = self.http.get("/badge/luke.svg"), self.http.get("/light/luke.svg")
+        self.assertIn("100/100 verified", light.text)
+        self.assertIn("#ffffff", light.text)
+        self.assertNotIn("#0d1117\"/><path", light.text)
+        for name in ("Cache-Control", "Vercel-CDN-Cache-Control", "Content-Security-Policy"):
+            self.assertEqual(light.headers[name], dark.headers[name])
+        self.assertEqual(self.http.get("/light/luke.svg?x=1").status_code, 301)
+        web.recent.clear()
+        FakeGitHub.shared = False
+        light = self.http.get("/light/luke.svg").text
+        self.assertIn("private", light)
+        self.assertNotIn("100/100", light)
+
+    def test_the_page_that_shows_the_badge_leaves_it_out_of_the_readme(self):
+        from readme_page import without_badge
+        image = '<img src="https://camo.x/1" data-canonical-src="https://localhost/badge/Luke.svg">'
+        for badge in (image, f"<picture>{image}</picture>", f'<themed-picture data-catalyst-inline="true">{self.LIGHT}'
+                                                            f"{image}</picture></themed-picture>"):
+            for page in (f"<p>a</p><p>{badge}</p>", f'<p>a</p><p><a href="x">{badge}</a></p>'):
+                self.assertEqual(without_badge(page, "Luke", "localhost"), "<p>a</p>")
+
     def test_a_second_badge_is_never_added(self):
         FakeGitHub.allowed = {"metadata": "read", "single_file": "write"}
         self.sign_in()
         one = self.ACTION.replace("https://raw.githubusercontent.com/Luke/verified-activity/main/dist/verified-activity.svg",
                                   "https://localhost/badge/Luke.svg").replace(
                                   "https://github.com/marketplace/actions/verified-activity", "https://localhost/report/Luke")
+        one = one.replace("<img", self.LIGHT + "<img").replace("/></a>", "/></picture></a>")
         for readme, button in ((f"# Hi\n{self.ACTION}bye\n", "Switch to the live badge"),
                                (f"# Hi\n{self.ACTION}bye\n{self.OURS}", "Keep one badge")):
             FakeGitHub.readme = readme
@@ -391,7 +452,8 @@ class AppTests(unittest.TestCase):
 
     def test_strange_readmes_are_searched_quickly(self):
         began = time.monotonic()
-        for part in ("a/", "<img ", "![", "`", "<!--", "[x", "```\n", "~", "<a href="):
+        for part in ("a/", "<img ", "![", "`", "<!--", "[x", "```\n", "~", "<a href=", "<picture>", "<source x>",
+                     "<picture><source x><img src=https://localhost/badge/luke.svg>"):
             find_badges(part * 50_000, "Luke", "localhost")
         self.assertLess(time.monotonic() - began, 5)
 
@@ -573,10 +635,7 @@ class AppTests(unittest.TestCase):
             for bad in ("evil", "..%2fapp", "https:%2f%2fa.b"):
                 self.assertEqual(self.http.get(f"/skin/{bad}.svg").status_code, 404)
             self.assertFalse(asked.called)
-        with mock.patch("app.public_lookup", return_value=(None, None, "private")):
-            r = self.http.get("/skin/badge.svg")
-        self.assertIn("#ffffff", r.text)
-        self.assertNotIn("#0d1117\" fill-rule", r.text)
+        self.assertEqual(self.http.get("/skin/badge.svg").location, "/light/HackerDLJ.svg")
 
     def test_the_keyboard_is_on_every_page(self):
         for path in ("/", "/get", "/badge/luke", "/privacy", "/terms", "/support", "/installed", "/nowhere"):

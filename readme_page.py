@@ -31,5 +31,7 @@ def dark(page: str) -> str:
 def without_badge(page: str, login: str, host: str) -> str:
     """Take our badge out, for the page that already shows it at the top."""
     badge = rf"<img\b[^<>]*//{re.escape(host)}/badge/{re.escape(login)}\.svg[^<>]*>"
-    page = re.sub(rf"<a\b[^<>]*>\s*{badge}\s*</a>|{badge}", "", page, flags=re.I)
+    badge = (rf"(?:<themed-picture\b[^<>]*>\s*)?<picture\b[^<>]*>\s*(?:<source\b[^<>]*>\s*)*{badge}\s*</picture>"
+             rf"(?:\s*</themed-picture>)?|{badge}")
+    page = re.sub(rf"<a\b[^<>]*>\s*(?:{badge})\s*</a>|{badge}", "", page, flags=re.I)
     return re.sub(r"<(p|div)\b[^<>]*>\s*</\1>", "", page, flags=re.I)

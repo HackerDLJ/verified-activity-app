@@ -11,8 +11,8 @@
 <p>Enter your username, then press the button. It copies your badge and opens your README on GitHub. Paste it there and press <strong>Commit changes</strong>. Your score and report then become public.</p>
 <label for="user">GitHub username</label>
 <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="octocat">
-<pre><code id="snippet">[![Verified Activity]({{ base }}/badge/YOUR_USERNAME.svg)]({{ base }}/report/YOUR_USERNAME)</code></pre>
+<pre><code id="snippet">&lt;a href="{{ base }}/report/YOUR_USERNAME"&gt;&lt;picture&gt;&lt;source media="(prefers-color-scheme: light)" srcset="{{ base }}/light/YOUR_USERNAME.svg"&gt;&lt;img src="{{ base }}/badge/YOUR_USERNAME.svg" alt="Verified Activity"&gt;&lt;/picture&gt;&lt;/a&gt;</code></pre>
 <div class="actions"><button class="button" id="open" type="button">Copy badge and open my README</button><button class="plain" id="copy" type="button">Only copy</button></div>
 <p class="note" role="status" id="status">The badge can take a minute to appear after you save your README.</p>
-<script src="/badge.js?v=8" defer></script>{% endif %}
+<script src="/badge.js?v=9" defer></script>{% endif %}
 {% endblock %}
